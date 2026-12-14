@@ -7,15 +7,16 @@ import tempfile
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 import pdfplumber
 import xlrd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def verify(term, root=ROOT):
-    if not re.fullmatch('[a-z0-9]+(-[a-z0-9]+)*', term):
+    if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", term):
         raise ValueError("Invalid term")
     folder = root / "data" / term
     manifest = json.loads((folder / "manifest.json").read_text())
@@ -27,7 +28,7 @@ def verify(term, root=ROOT):
     return folder, manifest["files"]["schedule.xls"]["timestamp"]
 
 
-def clean(value):
+def clean(value: object) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
@@ -43,51 +44,69 @@ def tables(file, width):
 
 
 def key(code):
-    return ''.join(code.upper().split())
+    return "".join(code.upper().split())
 
 
-def rules(file):
-    groups = defaultdict(list)
+class Requirement(TypedDict):
+    metadata: NotRequired[tuple[str, float, float]]
+    page: int
+    endPage: NotRequired[int]
+    context: str
+    fields: list[str]
+
+
+def rules(file: Path) -> dict[str, list[Requirement]]:
+    groups: defaultdict[str, list[Requirement]] = defaultdict(list)
+    last: Requirement | None = None
     school = heading = ""
     for page, row in tables(file, 12):
         if row[0] == "#":
             continue
         if row[0].isdigit():
-            last = dict(metadata=(key(row[2]), float(row[3]), float(row[4])), page=page, context=f"{school} / {heading}", fields=row[5:])
+            last = {
+                "metadata": (key(row[2]), float(row[3]), float(row[4])),
+                "page": page,
+                "context": f"{school} / {heading}",
+                "fields": row[5:],
+            }
             groups[key(row[1])].append(last)
         elif not row[0]:
-            if any(row[1:5]):
+            if last is None or any(row[1:5]):
                 raise ValueError(f"Ambiguous continuation p.{page}")
-            last["fields"] = [clean(a+" "+b) for a,b in zip(last["fields"], row[5:])]
+            last["fields"] = [clean(a + " " + b) for a, b in zip(last["fields"], row[5:])]
             last["endPage"] = page
-        elif re.fullmatch('[A-Za-z]{2,5}', row[0]) and row[0] != 'Law':
+        elif re.fullmatch("[A-Za-z]{2,5}", row[0]) and row[0] != "Law":
+            last = None
             school, heading = row[0], ""
         else:
+            last = None
             heading = row[0]
     return groups
 
 
 def expand(row):
-    for day in key(row[9]) or ['']:
-        if day and day not in 'MTWRFSU':
+    for day in key(row[9]) or [""]:
+        if day and day not in "MTWRFSU":
             raise ValueError(f"Malformed weekday {row}")
         yield (key(row[2]), row[3], day, key(row[10]))
 
 
 def minutes(time):
-    dt = datetime.strptime(time, '%I:%M %p')
+    dt = datetime.strptime(time, "%I:%M %p")
     return dt.hour * 60 + dt.minute
 
 
 def date(s):
-    return datetime.strptime(s, '%d-%b-%y').date().isoformat() if s else None
+    return datetime.strptime(s, "%d-%b-%y").date().isoformat() if s else None
 
 
 def records(rows):
     # Compare whole meetings, including multiplicity and continuation fields.
     for row in rows:
-        fields = tuple(float(row[i]) if i in (5, 6, 11, 12) and row[i] else key(row[i])
-                       for i in (0, 4, 5, 6, 7, 8, 11, 12, 13, 14))
+        fields = tuple(
+            float(row[i]) if i in (5, 6, 11, 12) and row[i] else key(row[i])
+            for i in (0, 4, 5, 6, 7, 8, 11, 12, 13, 14)
+        )
         for meeting in expand(row):
             yield meeting + fields
 
@@ -95,63 +114,113 @@ def records(rows):
 def reconcile(rows, pdf):
     left, right = Counter(records(rows)), Counter(records(pdf))
     if not left or left != right:
-        raise ValueError(f"Schedule mismatch: {(left-right).total()} XLS only, {(right-left).total()} PDF only")
+        raise ValueError(
+            f"Schedule mismatch: {(left - right).total()} XLS only, {(right - left).total()} PDF only"
+        )
     if any(count > 1 for count in left.values()):
         raise ValueError("Duplicate meeting in registrar data")
 
 
 def extract(folder):
-    sheet = xlrd.open_workbook(str(folder/'schedule.xls'), ignore_workbook_corruption=True).sheet_by_index(0)
-    rows = [list(map(clean,sheet.row_values(i))) for i in range(3,sheet.nrows) if sheet.cell_value(i,1)=='UG']
+    sheet = xlrd.open_workbook(
+        str(folder / "schedule.xls"), ignore_workbook_corruption=True
+    ).sheet_by_index(0)
+    rows = [
+        list(map(clean, sheet.row_values(i)))
+        for i in range(3, sheet.nrows)
+        if sheet.cell_value(i, 1) == "UG"
+    ]
     pdf = []
+    previous = None
     carried = 0
-    for page,r in tables(folder/'schedule.pdf',15):
-        if r[1]=='Level':
+    for page, r in tables(folder / "schedule.pdf", 15):
+        if r[1] == "Level":
             continue
         if not any(r[:9]) and r[10]:
-            r = previous[:9]+r[9:11]+previous[11:]
-            if r[1]=='UG':
+            if previous is None:
+                raise ValueError(f"Schedule continuation without a section on page {page}")
+            r = previous[:9] + r[9:11] + previous[11:]
+            if r[1] == "UG":
                 carried += len(list(expand(r)))
         else:
             previous = r
-        if r[1]=='UG':
+        if r[1] == "UG":
             pdf.append(r)
     print("PDF continuations", carried)
     reconcile(rows, pdf)
-    refs = rules(folder/'requirements.pdf')
+    refs = rules(folder / "requirements.pdf")
     catalog = {}
     for row in rows:
-        code,section,title,us,ects,start,end,days,time,enr,cap,faculty,room = row[2:]
-        id = key(code).split('/')[0]
-        course = catalog.setdefault(id,dict(id=id,code=code,title=title,us=float(us),credits=float(ects),sections={}))
-        if not code or not section or not title or (course['code'], course['title'], course['us'], course['credits']) != (code, title, float(us), float(ects)):
+        code, section, title, us, ects, start, end, days, time, enr, cap, faculty, room = row[2:]
+        id = key(code).split("/")[0]
+        course = catalog.setdefault(
+            id,
+            {
+                "id": id,
+                "code": code,
+                "title": title,
+                "us": float(us),
+                "credits": float(ects),
+                "sections": {},
+            },
+        )
+        if (
+            not code
+            or not section
+            or not title
+            or (course["code"], course["title"], course["us"], course["credits"])
+            != (code, title, float(us), float(ects))
+        ):
             raise ValueError(f"Ambiguous course {code}")
-        part = course['sections'].setdefault(section,dict(id=section,component=re.sub('^\\d+','',section),meetings=[]))
-        online = time == 'Online/Distant'
-        if not start or not end or (not online and (not days or '-' not in time)):
+        part = course["sections"].setdefault(
+            section, {"id": section, "component": re.sub("^\\d+", "", section), "meetings": []}
+        )
+        online = time == "Online/Distant"
+        if not start or not end or (not online and (not days or "-" not in time)):
             raise ValueError(f"Incomplete meeting for {code} {section}")
-        a,b = map(minutes,time.split('-')) if '-' in time else (None,None)
-        if (start and end and date(start)>date(end)) or (a is not None and a>=b):
+        a, b = map(minutes, time.split("-")) if "-" in time else (None, None)
+        if (start and end and date(start) > date(end)) or (a is not None and a >= b):
             raise ValueError(f"Malformed range {row}")
         for k in expand(row):
-            part['meetings'].append(dict(day=k[2],start=date(start),end=date(end),a=a,b=b,online=online,
-                faculty=faculty,room=room,enrolled=float(enr) if enr else None,capacity=float(cap) if cap else None))
-    print("Rows, labels, blank days, rule rows",len(rows),len(catalog),sum(not r[9] for r in rows),sum(map(len,refs.values())))
+            part["meetings"].append(
+                {
+                    "day": k[2],
+                    "start": date(start),
+                    "end": date(end),
+                    "a": a,
+                    "b": b,
+                    "online": online,
+                    "faculty": faculty,
+                    "room": room,
+                    "enrolled": float(enr) if enr else None,
+                    "capacity": float(cap) if cap else None,
+                }
+            )
+    print(
+        "Rows, labels, blank days, rule rows",
+        len(rows),
+        len(catalog),
+        sum(not r[9] for r in rows),
+        sum(map(len, refs.values())),
+    )
     for course in catalog.values():
-        course['sections']=list(course['sections'].values())
-        matches=refs.pop(key(course['code']),[])
-        if len(matches)!=1:
+        course["sections"] = list(course["sections"].values())
+        matches = refs.pop(key(course["code"]), [])
+        if len(matches) != 1:
             raise ValueError(f"Expected exactly one requirements record for {course['code']}")
         if matches[0].pop("metadata") != (key(course["title"]), course["us"], course["credits"]):
             raise ValueError(f"Requirements title or credit mismatch for {course['code']}")
-        course['rules']=matches
-    print("Reference only", {k:[r['page'] for r in v] for k,v in refs.items()})
+        course["rules"] = matches
+    print("Reference only", {k: [r["page"] for r in v] for k, v in refs.items()})
     return list(catalog.values())
 
 
 def canonical(catalog):
     def ordered(section):
-        return dict(section, meetings=sorted(section["meetings"], key=lambda m: json.dumps(m, sort_keys=True)))
+        return dict(
+            section, meetings=sorted(section["meetings"], key=lambda m: json.dumps(m, sort_keys=True))
+        )
+
     return {c["id"]: dict(c, sections={s["id"]: ordered(s) for s in c["sections"]}) for c in catalog}
 
 
@@ -164,8 +233,15 @@ def quote(value):
 
 
 def execute(remote, *args):
-    cmd = ["node_modules/.bin/wrangler", "d1", "execute", "sabaq-db",
-           "--remote" if remote else "--local", "--yes", *args]
+    cmd = [
+        "node_modules/.bin/wrangler",
+        "d1",
+        "execute",
+        "sabaq-db",
+        "--remote" if remote else "--local",
+        "--yes",
+        *args,
+    ]
     return subprocess.check_output(cmd, cwd=ROOT / "apps/api")
 
 
@@ -182,9 +258,13 @@ def publish(term, stamp, catalog, remote, checked=None, expected=None):
         values = [term, version, course["id"], json.dumps(details), json.dumps(reference)]
         lines.append("INSERT OR IGNORE INTO courses VALUES(" + ",".join(map(quote, values)) + ");")
     # Never activate an incomplete version or overwrite a concurrent sync.
-    guard = "" if expected is None else f"AND EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(expected)})"
+    guard = (
+        ""
+        if expected is None
+        else f"AND EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(expected)})"
+    )
     lines.append(f"""INSERT INTO terms(term,version,stamp,checked)
-        SELECT {quote(term)},{quote(version)},{quote(stamp or 'Unknown')},{quote(checked)}
+        SELECT {quote(term)},{quote(version)},{quote(stamp or "Unknown")},{quote(checked)}
         WHERE (SELECT count(*) FROM courses WHERE term={quote(term)} AND version={quote(version)}
         AND json_valid(details) AND json_valid(rules))={len(catalog)} {guard}
         ON CONFLICT(term) DO UPDATE SET
@@ -205,7 +285,7 @@ def publish(term, stamp, catalog, remote, checked=None, expected=None):
     print("Published", term, version)
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
     folder, stamp = verify(sys.argv[-1])
-    if '--verify' not in sys.argv:
-        publish(folder.name, stamp, extract(folder), '--production' in sys.argv)
+    if "--verify" not in sys.argv:
+        publish(folder.name, stamp, extract(folder), "--production" in sys.argv)

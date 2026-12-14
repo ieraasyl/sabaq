@@ -13,16 +13,20 @@ jobs:
           node-version-file: .node-version
           run-install: false
       - run: vp install --frozen-lockfile
-      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+          cache-dependency-glob: apps/catalog/uv.lock
+      - run: uv sync --project apps/catalog --locked
       - run: vp run verify spring-2027
-      - run: .venv/bin/python -m unittest discover -s scripts -p test_sync.py
       - run: vp run ready
       - run: |
           vp run migrate
           vp run dev > /tmp/sabaq.log 2>&1 &
           trap 'kill $!' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://localhost:8787/api/terms
-          .venv/bin/python scripts/test_catalog.py
+          vp run test:catalog
   release:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -38,7 +42,6 @@ jobs:
           node-version-file: .node-version
           run-install: false
       - run: vp install --frozen-lockfile
-      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
       - run: vp run --filter @sabaq/web build
       - name: Migrate and deploy
         env:

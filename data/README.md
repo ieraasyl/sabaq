@@ -1,21 +1,20 @@
 # Registrar catalog
 
-The [importer](../scripts/catalog.py) verifies the three source files against their manifest before loading undergraduate courses into D1. Run commands from the repository root after [local setup](../README.md#run-locally).
+The [importer](../apps/catalog/src/catalog/importer.py) verifies the three source files against their manifest before loading undergraduate courses into D1. Run commands from the repository root after [local setup](../README.md#run-locally).
 
 ## Add a term
 
 1. Download the full XLS and PDF from [Course schedules](https://registrar.nu.edu.kz/course-schedules) and the UG PDF from [Course requirements](https://registrar.nu.edu.kz/course-requirements). Check that all three links use the same `termid` and the requirements link uses `academiclevel=1`.
 2. Save them as `schedule.xls`, `schedule.pdf` and `requirements.pdf` in `data/TERM`. Use a lowercase slug such as `spring-2027`. Follow the [Spring manifest](spring-2027/manifest.json) for original filenames, SHA-256 hashes and timestamps with UTC offsets. Prefer printed timestamps and use `null` when unknown.
-3. Update the [schedule](../packages/shared/schedule.ts), [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../scripts/test_catalog.py) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
+3. Update the [schedule](../packages/shared/schedule.ts), [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../apps/catalog/tests) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
 4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a reviewed baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments) before running `vp run import:prod spring-2027`.
 
 ## Verify changes
 
-Run `vp run ready`. With `vp run dev` running, use a second terminal for the Python tests. The integration test imports the catalog twice and creates a local share.
+Run `vp run ready` for all checks and builds, or `vp run check:python` for Ruff, ty and the offline pytest suite. With `vp run dev` running, use a second terminal for the catalog integration test. The integration test imports the catalog twice and creates a local share.
 
 ```sh
-.venv/bin/python scripts/test_sync.py
-.venv/bin/python scripts/test_catalog.py
+vp run test:catalog
 ```
 
 Run `vp run sync spring-2027 --term-id 826` to compare fresh registrar reports with the checked-in snapshot without writing to D1.
@@ -36,7 +35,7 @@ The [catalog workflow](../.github/workflows/catalog.yml) checks the schedule at 
 | After registration closes                   | Daily at 06:37                |
 
 - Downloads run sequentially with ten seconds between requests. Transient failures retry after 30 and 60 seconds. Longer `Retry-After` instructions take precedence. Delays over three minutes stop the run.
-- The [sync job](../scripts/sync.py) compares normalized records with active D1, ignoring generation times and record order. The schedule must be at most an hour old, allowing five minutes of forward clock skew.
+- The [sync job](../apps/catalog/src/catalog/sync.py) compares normalized records with active D1, ignoring generation times and record order. The schedule must be at most an hour old, allowing five minutes of forward clock skew.
 - Unchanged data advances only the checked time. Updated shows the active snapshot’s source time. The sidebar refreshes every five minutes while visible and warns after three missed checks with 15 minutes of grace. Manual imports clear the checked time, so the API falls back to the source time.
 - Publication checks row counts, JSON and the active version before switching catalogs. D1 keeps the active version and up to two distinct previous versions per term. Imports preserve shared plans.
 

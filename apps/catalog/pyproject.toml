@@ -1,0 +1,23 @@
+[project]
+name = "catalog"
+version = "0.0.0"
+requires-python = ">=3.15,<3.16"
+dependencies = ["pdfplumber==0.11.11", "xlrd==2.0.2"]
+
+[build-system]
+requires = ["uv_build==0.13.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.17.7", "ty>=1.4.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: requires the local Worker and writes to local D1"]
+filterwarnings = ["error::ResourceWarning"]
+
+[tool.ruff]
+line-length = 105
+
+[tool.ruff.lint]
+extend-select = ["I"]

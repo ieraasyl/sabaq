@@ -11,8 +11,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 
-from catalog import canonical, digest, extract, publish, query, quote, verify
-from registrar import download
+from .importer import canonical, digest, extract, publish, query, quote, verify
+from .registrar import download
 
 
 def retry_delay(error, attempt):

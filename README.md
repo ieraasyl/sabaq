@@ -4,12 +4,11 @@ Weekly timetable planner for Nazarbayev University undergraduates.
 
 ## Run locally
 
-Install [Vite+](https://viteplus.dev/guide/) and Python 3.12 or 3.13, then run from the repository root.
+Install [Vite+](https://viteplus.dev/guide/) and [uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the repository root. uv installs Python 3.15.3 for the catalog.
 
 ```sh
 vp install
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+uv sync --project apps/catalog --locked
 vp run migrate
 vp run import spring-2027
 vp run dev
