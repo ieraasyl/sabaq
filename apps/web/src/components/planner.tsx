@@ -164,7 +164,7 @@ export function Planner({ shared }: { shared?: Plan }) {
             </AlertAction>
           </Alert>
         )}
-        <div className="@container flex h-14 shrink-0 items-center gap-2 overflow-x-auto border-b px-4">
+        <div className="@container flex h-14 shrink-0 items-center gap-2 border-b px-4">
           {current ? (
             <Sections
               key={active + "/" + current.id}
@@ -183,14 +183,14 @@ export function Planner({ shared }: { shared?: Plan }) {
           )}
           <Button
             size="sm"
-            className="crop-toggle"
+            className="crop-toggle @max-lg:size-8 @max-lg:p-0"
             variant="outline"
             title="Crop schedule"
             aria-pressed={crop}
             onClick={toggleCrop}
           >
             <Crop />
-            Crop
+            <span className="@max-lg:sr-only">Crop</span>
           </Button>
         </div>
         <div className="canvas">

@@ -285,6 +285,12 @@ html.dark {
   outline-offset: -3px;
   opacity: 0.9;
 }
+.section-edge {
+  @apply pointer-events-none absolute inset-y-0 z-20 flex w-12 items-center from-background from-60% to-transparent;
+}
+.section-edge > button {
+  @apply pointer-events-auto;
+}
 .course-row:hover,
 .section-option:enabled:hover {
   background-color: var(--control-hover);
