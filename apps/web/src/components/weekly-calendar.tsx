@@ -1,10 +1,17 @@
 import { cva } from "class-variance-authority";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { croppedHours, days, layout, overlap } from "@sabaq/shared";
 import type { Slot, Meeting } from "@sabaq/shared";
-import { clock, dayName, weekdays, roomLabel, instructorLabel, meetingTime } from "@/lib/format";
+import {
+  clock,
+  enrollment,
+  dayName,
+  weekdays,
+  roomLabel,
+  instructorLabel,
+  meetingTime,
+} from "@/lib/format";
 export function gridBounds(meetings: Array<Meeting>) {
   let start = 8,
     end = 19,
@@ -33,7 +40,6 @@ function CalendarEvent({
   start,
   conflict,
   open,
-  print,
 }: {
   meeting: Slot;
   lane: number;
@@ -41,9 +47,8 @@ function CalendarEvent({
   start: number;
   conflict: string;
   open?: (meeting: Slot) => void;
-  print: boolean;
 }) {
-  const event = (
+  return (
     <Button
       variant="ghost"
       type="button"
@@ -51,6 +56,7 @@ function CalendarEvent({
         state: m.preview ? "preview" : "selected",
         conflict: Boolean(conflict),
       })}
+      data-hue={m.color}
       aria-description={conflict || undefined}
       onClick={() => open?.(m)}
       style={
@@ -63,27 +69,21 @@ function CalendarEvent({
         } as React.CSSProperties
       }
     >
-      <b className="block truncate">
-        {conflict ? "! " : ""}
-        {m.label}
-      </b>
+      <span className="event-heading">
+        <b className="truncate">
+          {conflict && <span>!&nbsp;</span>}
+          {m.label}
+        </b>
+        <span className="shrink-0 font-medium tabular-nums">
+          <span className="sr-only">Enrolled / seats </span>
+          {enrollment(m)}
+        </span>
+      </span>
       <span className="block truncate">{instructorLabel(m.faculty)}</span>
       <span className="block truncate">
         {meetingTime(m)} / {roomLabel(m.room)}
       </span>
     </Button>
-  );
-  if (print) {
-    return event;
-  }
-  return (
-    <Tooltip delay={250}>
-      <TooltipTrigger render={event} />
-      <TooltipContent className="whitespace-pre-line">
-        {conflict ||
-          [m.label, meetingTime(m), roomLabel(m.room), instructorLabel(m.faculty)].join(" / ")}
-      </TooltipContent>
-    </Tooltip>
   );
 }
 
@@ -164,7 +164,6 @@ export function Week({
                     start={start}
                     conflict={conflict}
                     open={open}
-                    print={!!title}
                   />
                 );
               })}
@@ -178,7 +177,7 @@ export function Week({
           <Alert key={i} role="note">
             <AlertDescription>
               <span>
-                {m.label}/ {instructorLabel(m.faculty)}:{" "}
+                {m.label} ({enrollment(m)} enrolled / seats) / {instructorLabel(m.faculty)}:{" "}
                 {m.online || m.day ? meetingTime(m) : "Day unknown, " + meetingTime(m)}
               </span>
             </AlertDescription>

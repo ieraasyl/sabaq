@@ -47,11 +47,14 @@ export function CourseDetails({ current, term }: { current: Course; term: string
           <TabsList aria-label="Course details" className="w-full shrink-0">
             <TabsTrigger
               value="sections"
-              className="h-full min-w-0 py-0 max-sm:px-1 max-sm:text-xs"
+              className="h-full min-w-0 py-0 max-sm:px-1 max-sm:text-xs data-selected:font-semibold data-selected:shadow-sm"
             >
               Sections
             </TabsTrigger>
-            <TabsTrigger value="rules" className="h-full min-w-0 py-0 max-sm:px-1 max-sm:text-xs">
+            <TabsTrigger
+              value="rules"
+              className="h-full min-w-0 py-0 max-sm:px-1 max-sm:text-xs data-selected:font-semibold data-selected:shadow-sm"
+            >
               Registration rules
             </TabsTrigger>
           </TabsList>

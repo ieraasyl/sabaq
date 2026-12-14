@@ -58,10 +58,11 @@ export function Sections({
                   ].join("\n");
                   return (
                     <ToggleGroupItem
-                      className="relative"
                       key={key}
                       id={key}
                       value={s.id}
+                      className="section-option"
+                      data-conflict={clashes.length ? "" : undefined}
                       aria-label={s.id}
                       aria-description={description}
                       title={clashes.length ? "Conflicts with " + clashes.join(", ") : undefined}
@@ -72,11 +73,6 @@ export function Sections({
                       onPressedChange={() => pick(s)}
                     >
                       <strong>{s.id}</strong>
-                      {!!clashes.length && (
-                        <span className="absolute -top-1 right-0 text-xs font-bold text-destructive">
-                          !
-                        </span>
-                      )}
                     </ToggleGroupItem>
                   );
                 })}

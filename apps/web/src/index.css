@@ -54,8 +54,9 @@
 :root,
 .paper {
   color-scheme: light;
-  --course-fill: 75% 94%;
-  --course-text: 65% 25%;
+  --blue-fill: 0.86 0.09;
+  --course-fill: 0.93 0.055;
+  --course-text: 0.34 0.085;
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -68,7 +69,7 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --warning: oklch(0.47 0.12 60);
@@ -94,8 +95,9 @@
 
 html.dark {
   color-scheme: dark;
-  --course-fill: 45% 18%;
-  --course-text: 75% 82%;
+  --blue-fill: 0.38 0.1;
+  --course-fill: 0.3 0.065;
+  --course-text: 0.88 0.08;
   --background: oklch(0.168 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -128,6 +130,29 @@ html.dark {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+.course-row {
+  --control-surface: var(--sidebar);
+}
+:root,
+.course-row {
+  --control-hover: color-mix(
+    in oklch,
+    var(--foreground) 6%,
+    var(--control-surface, var(--background))
+  );
+  --control-selected: color-mix(
+    in oklch,
+    var(--foreground) 10%,
+    var(--control-surface, var(--background))
+  );
+  --control-selected-hover: color-mix(
+    in oklch,
+    var(--foreground) 14%,
+    var(--control-surface, var(--background))
+  );
+  --conflict: color-mix(in oklch, var(--destructive) 65%, var(--foreground));
 }
 
 @layer base {
@@ -213,9 +238,13 @@ html.dark {
     var(--border) calc(var(--hour) - 1px) var(--hour)
   );
 }
+.event[data-hue="238"] {
+  --course-fill: var(--blue-fill);
+}
 .event {
-  background-color: hsl(var(--course-hue) var(--course-fill));
-  color: hsl(var(--course-hue) var(--course-text));
+  container-type: size;
+  background-color: oklch(var(--course-fill) var(--course-hue));
+  color: oklch(var(--course-text) var(--course-hue));
   position: absolute;
   display: block;
   overflow: hidden;
@@ -225,10 +254,89 @@ html.dark {
   font-size: 0.75rem;
   line-height: 1.25;
 }
+.event-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+@container (width < 128px) {
+  .event-heading {
+    display: block;
+  }
+  .event-heading b {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+}
+@container (width < 128px) and (height < 60px) {
+  .event-heading + span {
+    @apply sr-only;
+  }
+}
+@container (width < 105px) and (height < 60px) {
+  .event-heading ~ span:last-child {
+    @apply sr-only;
+  }
+}
 .preview {
   outline: 2px dashed currentColor;
   outline-offset: -3px;
   opacity: 0.9;
+}
+.course-row:hover,
+.section-option:enabled:hover {
+  background-color: var(--control-hover);
+}
+.course-row[data-active],
+.section-option[aria-pressed="true"],
+.crop-toggle[aria-pressed="true"] {
+  background-color: var(--control-selected);
+}
+.course-row[data-active]:hover,
+.section-option[aria-pressed="true"]:enabled:hover,
+.crop-toggle[aria-pressed="true"]:hover {
+  background-color: var(--control-selected-hover);
+}
+.course-row[data-active]::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  width: 3px;
+  height: 50%;
+  border-radius: 3px;
+  background: var(--foreground);
+}
+.course-row .text-muted-foreground {
+  color: color-mix(in oklch, var(--foreground) 68%, var(--sidebar));
+}
+.credit-value {
+  background-color: color-mix(in oklch, var(--foreground) 3%, var(--sidebar));
+}
+.credit-total {
+  background-color: color-mix(in oklch, var(--foreground) 11%, var(--sidebar));
+}
+.section-option[data-conflict] {
+  --control-hover: color-mix(in oklch, var(--conflict) 12%, var(--background));
+  --control-selected: color-mix(in oklch, var(--conflict) 16%, var(--background));
+  --control-selected-hover: color-mix(in oklch, var(--conflict) 21%, var(--background));
+  color: var(--conflict);
+}
+.crop-toggle[aria-pressed="true"] {
+  border-color: var(--muted-foreground);
+  box-shadow: inset 0 1px 2px var(--border);
+}
+:is(.course-row, .section-option, .crop-toggle, .event):focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+.week .event:hover {
+  background-color: color-mix(
+    in oklch,
+    oklch(var(--course-fill) var(--course-hue)),
+    currentColor 7%
+  );
 }
 .clash {
   box-shadow: inset 0 0 0 2px var(--destructive);

@@ -21,13 +21,15 @@ test("the grid keeps term hours before and after selection", () => {
   expect(view.queryByText("Free")).toBeNull();
 });
 
-test("selecting a preview preserves all three event lines", () => {
+test("selecting a preview preserves enrollment and meeting details", () => {
   const slot = { ...meeting, course: "ANT110", section: "1L", label: "ANT 110 1L", color: 0 };
   const view = render(<Week items={[{ ...slot, preview: true }]} />);
   const lines = () =>
     Array.from(view.container.querySelectorAll(".event > *"), (el) => el.textContent);
   const preview = lines();
-  expect(preview).toEqual(["ANT 110 1L", "Ada", "09:00 to 10:00 / Hall, A"]);
+  expect(view.getByText(slot.label)).toBeTruthy();
+  expect(view.getByText("0/40")).toBeTruthy();
+  expect(preview.slice(1)).toEqual(["Ada", "09:00 to 10:00 / Hall, A"]);
   view.rerender(<Week items={[{ ...slot, preview: false }]} />);
   expect(view.container.querySelector(".event.preview")).toBeNull();
   expect(lines()).toEqual(preview);

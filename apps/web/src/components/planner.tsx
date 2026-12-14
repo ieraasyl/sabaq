@@ -183,7 +183,8 @@ export function Planner({ shared }: { shared?: Plan }) {
           )}
           <Button
             size="sm"
-            variant={crop ? "secondary" : "outline"}
+            className="crop-toggle"
+            variant="outline"
             title="Crop schedule"
             aria-pressed={crop}
             onClick={toggleCrop}

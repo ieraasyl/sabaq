@@ -68,3 +68,22 @@ test("find instructors across sections and exclude the section being replaced", 
   expect(instructorMatches(c, "ab")).toEqual([lecture, alternative]);
   expect(conflictsFor(c, alternative, selected)).toEqual([]);
 });
+
+test("course colors stay distinct across a palette and stable during previews", () => {
+  const catalog = Array.from({ length: 11 }, (_, i) => ({
+    id: String(i),
+    code: String(i),
+    title: "",
+    credits: 6,
+    us: 3,
+    sections: ["L", "R"].map((id) => ({ id, component: id, meetings: [meeting] })),
+  }));
+  const courses = catalog.map(({ id }) => ({ id, sections: ["L"] }));
+  const plan = { term: "spring", courses };
+  const colors = slots(plan, catalog).map((m) => m.color);
+  expect(new Set(colors.slice(0, 10)).size).toBe(10);
+  expect(colors[10]).toBe(colors[0]);
+  expect(Math.abs(colors[0] - colors[1])).toBe(180);
+  const preview = slots({ ...plan, courses: courses.slice(0, 5) }, catalog.toReversed(), "0/R");
+  expect(preview.map((m) => m.color)).toEqual([colors[0], ...colors.slice(0, 5)]);
+});

@@ -236,7 +236,7 @@ export function CourseSidebar({
         <SidebarGroup>
           <SidebarGroupLabel className="justify-between px-2">
             Courses
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="credit-total border-0 font-semibold">
               {chosen.reduce((total, { c }) => total + (c?.credits ?? 0), 0)} ECTS
             </Badge>
           </SidebarGroupLabel>
@@ -274,7 +274,7 @@ export function CourseSidebar({
               <SidebarMenuItem key={item.id}>
                 <SidebarMenuButton
                   size="lg"
-                  className="pl-2"
+                  className="course-row relative pl-[19px] group-has-data-[sidebar=menu-action]/menu-item:pr-9 data-active:font-normal"
                   isActive={current === item.id}
                   aria-pressed={current === item.id}
                   title={c?.title}
@@ -292,11 +292,13 @@ export function CourseSidebar({
                             .join(", ") || "Choose sections"}
                     </span>
                   </span>
-                  <Badge variant="outline">{c?.credits ?? "?"} ECTS</Badge>
+                  <Badge variant="secondary" className="credit-value border-0">
+                    {c?.credits ?? "?"} ECTS
+                  </Badge>
                 </SidebarMenuButton>
                 {!readonly && (
                   <SidebarMenuAction
-                    className="-translate-y-1/2 peer-data-[size=lg]/menu-button:top-1/2"
+                    className="right-2 -translate-y-1/2 peer-data-[size=lg]/menu-button:top-1/2"
                     aria-label={"Remove " + (c?.code ?? item.id)}
                     onClick={() => remove(item.id)}
                   >

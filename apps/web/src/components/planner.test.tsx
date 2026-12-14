@@ -117,7 +117,10 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   expect(view.getByRole("button", { name: "1L" }).getAttribute("aria-description")).toContain(
     "Conflicts with ANT 110",
   );
-  fireEvent.click(view.getByText("1L", { selector: "strong" }));
+  const conflicting = view.getByRole("button", { name: "1L", pressed: false });
+  expect(conflicting.hasAttribute("data-conflict")).toBe(true);
+  fireEvent.click(conflicting);
+  expect(conflicting.querySelector("svg")).toBeNull();
   expect(view.container.querySelectorAll(".week .clash")).toHaveLength(4);
   expect(view.container.querySelector(".week .clash")?.getAttribute("aria-description")).toContain(
     "Conflict with TEST 1L, Tuesday 09:00 to 10:00",

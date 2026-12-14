@@ -90,7 +90,13 @@ export type Slot = Meeting & {
 };
 export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
   const result: Array<Slot> = [];
+  const used: Array<number> = [];
   for (const item of plan.courses) {
+    const color = courseHue(item.id, used);
+    used.push(color);
+    if (used.length === palette.length) {
+      used.shift();
+    }
     const c = catalog.find((x) => x.id === item.id);
     if (!c) {
       continue;
@@ -106,7 +112,7 @@ export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
             section: s.id,
             component: s.component,
             preview: !selected,
-            color: hue(c.id),
+            color,
           });
         }
       }
@@ -114,8 +120,25 @@ export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
   }
   return result;
 }
-export function hue(id: string) {
-  return id.split("").reduce((h, ch) => (h * 137 + ch.charCodeAt(0) * 67) % 360, 0);
+// Keep reds free for conflicts. Allocate in plan order so appending a course
+// or previewing a section leaves existing colors alone.
+const palette = [58, 88, 118, 148, 178, 208, 238, 268, 298, 328];
+function courseHue(id: string, used: Array<number>) {
+  const start = id.split("").reduce((h, ch) => (h * 137 + ch.charCodeAt(0)) % palette.length, 0);
+  let best = palette[start];
+  let widest = -1;
+  for (let i = 0; i < palette.length; i++) {
+    const candidate = palette[(start + i) % palette.length];
+    const gap = used.reduce((nearest, hue) => {
+      const distance = Math.abs(candidate - hue);
+      return Math.min(nearest, distance, 360 - distance);
+    }, 180);
+    if (gap > widest) {
+      best = candidate;
+      widest = gap;
+    }
+  }
+  return best;
 }
 export function croppedHours(items: Array<Slot>) {
   let start = Infinity;
