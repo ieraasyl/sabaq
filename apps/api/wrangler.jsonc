@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sabaq",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sabaq-db",
+      "database_id": "d246ecea-1931-44de-a1b3-e3fc7eb32282",
+      "migrations_dir": "drizzle",
+    },
+  ],
+  "triggers": { "crons": ["12 2 * * *"] },
+  "ratelimits": [
+    { "name": "SHARES", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } },
+  ],
+}
