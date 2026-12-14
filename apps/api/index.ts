@@ -1,7 +1,7 @@
 import type { Bindings } from "./bindings";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { snapshot, lifetime } from "@sabaq/shared";
+import { snapshot, lifetime, verificationDelayed } from "@sabaq/shared";
 import type { Course, Rule, Problem } from "@sabaq/shared";
 const problem = (code: Problem["code"], message: string): Problem => ({ code, message });
 const active = " FROM courses JOIN terms USING(term,version) WHERE term=?";
@@ -23,7 +23,10 @@ const app = new Hono<{ Bindings: Bindings }>()
           stamp: string;
           checked: string | null;
         }>()
-      ).results,
+      ).results.map((row) => ({
+        ...row,
+        delayed: verificationDelayed(row.term, row.checked ?? row.stamp, Date.now()),
+      })),
     ),
   )
   .get("/catalog/:term", async (c) => {

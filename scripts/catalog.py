@@ -183,10 +183,19 @@ def publish(term, stamp, catalog, remote, checked=None, expected=None):
         lines.append("INSERT OR IGNORE INTO courses VALUES(" + ",".join(map(quote, values)) + ");")
     # Never activate an incomplete version or overwrite a concurrent sync.
     guard = "" if expected is None else f"AND EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(expected)})"
-    lines.append(f"""INSERT OR REPLACE INTO terms(term,version,stamp,checked)
+    lines.append(f"""INSERT INTO terms(term,version,stamp,checked)
         SELECT {quote(term)},{quote(version)},{quote(stamp or 'Unknown')},{quote(checked)}
         WHERE (SELECT count(*) FROM courses WHERE term={quote(term)} AND version={quote(version)}
-        AND json_valid(details) AND json_valid(rules))={len(catalog)} {guard};""")
+        AND json_valid(details) AND json_valid(rules))={len(catalog)} {guard}
+        ON CONFLICT(term) DO UPDATE SET
+          older=CASE WHEN version=excluded.version OR previous=excluded.version THEN older ELSE previous END,
+          previous=CASE WHEN version=excluded.version THEN previous ELSE version END,
+          version=excluded.version, stamp=excluded.stamp, checked=excluded.checked;""")
+    # Only prune after activation, scoped to the same term and winning version.
+    lines.append(f"""DELETE FROM courses WHERE term={quote(term)} AND EXISTS (
+        SELECT 1 FROM terms t WHERE t.term=courses.term AND t.version={quote(version)}
+        AND courses.version IS NOT t.version AND courses.version IS NOT t.previous
+        AND courses.version IS NOT t.older);""")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".sql") as f:
         f.write("\n".join(lines))
         f.flush()

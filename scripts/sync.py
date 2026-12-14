@@ -6,11 +6,31 @@ import json
 import os
 import time
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
 
 from catalog import canonical, digest, extract, publish, query, quote, verify
 from registrar import download
+
+
+def retry_delay(error, attempt):
+    delay = 30 * 2**attempt
+    if isinstance(error, HTTPError):
+        if error.code not in (408, 429) and error.code < 500:
+            raise error
+        value = error.headers.get("Retry-After")
+        if value:
+            seconds = (
+                int(value) if value.isdigit() else parsedate_to_datetime(value).timestamp() - time.time()
+            )
+            if seconds > 180:
+                raise RuntimeError(
+                    "Registrar requested a long delay. Wait for the next scheduled run."
+                ) from error
+            delay = max(delay, seconds)
+    return delay
 
 
 def prepare(root, term, term_id):
@@ -29,7 +49,7 @@ def prepare(root, term, term_id):
             if attempt == 2:
                 raise
             print(f"Retrying complete snapshot after {error}", flush=True)
-            time.sleep(15 * (attempt + 1))
+            time.sleep(retry_delay(error, attempt))
 
 
 def changes(before, after):

@@ -51,6 +51,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 function CatalogStatus({ term }: { term: string }) {
   const { data } = useQuery({
     queryKey: ["terms"],
+    refetchInterval: 5 * 60_000,
     queryFn: async () => {
       const response = await api.terms.$get();
       if (!response.ok) {
@@ -65,13 +66,18 @@ function CatalogStatus({ term }: { term: string }) {
   }
   return (
     <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
+      {info.delayed && (
+        <p role="status" className="font-medium text-warning">
+          Schedule verification delayed
+        </p>
+      )}
       <a
         className="w-fit underline-offset-4 hover:underline"
         href="https://registrar.nu.edu.kz/course-schedules"
         target="_blank"
         rel="noreferrer"
       >
-        NU Registrar (Almaty time)
+        {info.delayed ? "Check NU Registrar" : "NU Registrar"} (Almaty time)
       </a>
       <span>
         Updated <time dateTime={info.stamp}>{dateFormat.format(new Date(info.stamp))}</time>

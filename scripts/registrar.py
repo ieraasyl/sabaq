@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import datetime
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -54,10 +54,13 @@ def download(folder, term_id):
         if len(data) > 16 * 1024 * 1024 or not data.startswith(magic):
             raise ValueError(f"Invalid registrar response for {name}")
         (folder / name).write_bytes(data)
-        return name, {"original": original, "url": url, "sha256": hashlib.sha256(data).hexdigest()}
+        return {"original": original, "url": url, "sha256": hashlib.sha256(data).hexdigest()}
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        files = dict(pool.map(fetch, REPORTS))
+    files = {}
+    for name in REPORTS:
+        if files:
+            time.sleep(10)
+        files[name] = fetch(name)
     for name, entry in files.items():
         entry["timestamp"] = timestamp(folder / name, title)
     manifest = {"term": folder.name, "files": files}

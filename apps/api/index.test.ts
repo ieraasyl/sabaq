@@ -23,7 +23,9 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
     )
     .run();
   const terms = await exports.default.fetch("https://example.org/api/terms");
-  expect(await terms.json()).toEqual([{ term: "term", stamp: "date", checked: null }]);
+  expect(await terms.json()).toEqual([
+    { term: "term", stamp: "date", checked: null, delayed: false },
+  ]);
   const url = "https://example.org/api/plans";
   const post = (sections: Array<string>) =>
     exports.default.fetch(url, {

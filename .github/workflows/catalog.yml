@@ -1,7 +1,7 @@
 name: Sync registrar catalog
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "37 * * * *"
   workflow_dispatch:
     inputs:
       approval:
@@ -13,9 +13,6 @@ permissions:
 concurrency:
   group: registrar-sync
   cancel-in-progress: false
-env:
-  TERM_SLUG: spring-2027
-  REGISTRAR_ID: "826"
 jobs:
   sync:
     if: github.ref == 'refs/heads/main'
@@ -30,12 +27,20 @@ jobs:
           version: 1.10.0
           node-version-file: .node-version
           run-install: false
-      - run: vp install --frozen-lockfile
-      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - name: Check the registrar schedule
+        run: vpx ./scripts/sync-schedule.ts >> "$GITHUB_ENV"
+      - name: Install sync dependencies
+        if: env.SYNC_DUE == 'true'
+        run: |
+          vp install --frozen-lockfile
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
       - name: Download and reconcile all three reports
+        if: env.SYNC_DUE == 'true'
         run: vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"
       - name: Compare with active D1 and release routine updates
         id: release
+        if: env.SYNC_DUE == 'true'
         env:
           REVIEW_KEY: ${{ inputs.approval }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

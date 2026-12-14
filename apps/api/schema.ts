@@ -4,6 +4,8 @@ export const terms = sqliteTable("terms", {
   version: text().notNull(),
   stamp: text().notNull(),
   checked: text(),
+  previous: text(),
+  older: text(),
 });
 export const courses = sqliteTable(
   "courses",

@@ -23,7 +23,7 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   client.setQueryData(["rules", term, "ANT110"], []);
   client.setQueryData(
     ["terms"],
-    [{ term, stamp: "2026-12-14T21:23:11+05:00", checked: "2026-12-14T19:49:16Z" }],
+    [{ term, stamp: "2026-12-14T21:23:11+05:00", checked: "2026-12-14T19:49:16Z", delayed: true }],
   );
 
   const mount = (shared?: Plan) =>
@@ -34,6 +34,10 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
     );
   const view = mount();
   expect(view.container.querySelector(".week")?.firstElementChild?.className).toBe("gridweek");
+  expect(view.getByText("Schedule verification delayed")).toBeTruthy();
+  expect(view.getByRole("link", { name: /Check NU Registrar/ }).getAttribute("href")).toBe(
+    "https://registrar.nu.edu.kz/course-schedules",
+  );
   expect(view.getByText("Spring 2027")).toBeTruthy();
   expect(view.getByText(/14 Dec 2026.*21:23/)).toBeTruthy();
   expect(view.getByText(/15 Dec 2026.*00:49/)).toBeTruthy();

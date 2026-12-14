@@ -5,10 +5,20 @@ import unittest
 from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 
 from catalog import ROOT, digest, publish, reconcile
-from sync import active, approval_key, changes, prepare, release, review_reasons
+from registrar import download
+from sync import (
+    active,
+    approval_key,
+    changes,
+    prepare,
+    release,
+    retry_delay,
+    review_reasons,
+)
 
 
 def fixture():
@@ -61,6 +71,53 @@ class SyncTests(unittest.TestCase):
         (self.root / "manifest.json").write_text(json.dumps({"catalogSha256": digest(candidate)}))
         release(self.root, "test", False)
         return active("test", False)
+
+    def test_retention_tracks_activation_order_per_term(self):
+        publish("other", self.stamp, self.before, False)
+        self.db.execute("INSERT INTO plans VALUES ('share', '{}', 42)")
+        versions = []
+        for room in ["A", "B", "C", "D", "D", "C", "E"]:
+            candidate = fixture()
+            candidate[0]["sections"][0]["meetings"][0]["room"] = room
+            version = digest(candidate)
+            versions = [version] + [v for v in versions if v != version][:2]
+            publish("test", self.stamp, candidate, False)
+            saved = self.db.execute("SELECT DISTINCT version FROM courses WHERE term='test'")
+            self.assertEqual({row[0] for row in saved}, set(versions))
+            history = self.db.execute(
+                "SELECT version,previous,older FROM terms WHERE term='test'"
+            ).fetchone()
+            self.assertEqual([v for v in history if v], versions)
+        self.assertEqual(active("other", False)[0]["version"], digest(self.before))
+        self.assertEqual(
+            self.db.execute("SELECT payload FROM plans WHERE id='share'").fetchone()[0], "{}"
+        )
+
+    @patch("registrar.timestamp", return_value=None)
+    def test_download_spacing(self, timestamp):
+        events = []
+
+        def fetch(url, timeout):
+            events.append("fetch")
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = (
+                bytes.fromhex("d0cf11e0a1b11ae1") if "xls_school" in url else b"%PDF-"
+            )
+            response.__enter__.return_value.headers.get_filename.return_value = None
+            return response
+
+        with patch("registrar.urlopen", fetch), patch("registrar.time.sleep", events.append):
+            download(self.root / "spring-2027", 826)
+        self.assertEqual(events, ["fetch", 10, "fetch", 10, "fetch"])
+
+    def test_retry_backoff(self):
+        self.assertEqual(retry_delay(ValueError(), 0), 30)
+        self.assertEqual(retry_delay(ValueError(), 1), 60)
+        self.assertEqual(retry_delay(HTTPError("", 429, "", {"Retry-After": "120"}, None), 0), 120)
+        with self.assertRaises(RuntimeError):
+            retry_delay(HTTPError("", 503, "", {"Retry-After": "900"}, None), 0)
+        with self.assertRaises(HTTPError):
+            retry_delay(HTTPError("", 403, "", {}, None), 0)
 
     def test_corrupted_stage_is_rejected(self):
         (self.root / "manifest.json").write_text(json.dumps({"catalogSha256": digest(self.before)}))
