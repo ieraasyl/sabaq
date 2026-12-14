@@ -1,0 +1,49 @@
+name: Verify and publish
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74
+        with:
+          version: 1.10.0
+          node-version-file: .node-version
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - run: vp run verify spring-2027
+      - run: vp run ready
+      - run: |
+          vp run migrate
+          vp run dev > /tmp/sabaq.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://localhost:8787/api/terms
+          .venv/bin/python scripts/test_catalog.py
+  release:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74
+        with:
+          version: 1.10.0
+          node-version-file: .node-version
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - run: vp run --filter @sabaq/web build
+      - name: Migrate, publish catalog and deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          vp run migrate:prod
+          vp run import:prod spring-2027
+          vp run deploy
