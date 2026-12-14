@@ -1,0 +1,22 @@
+import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
+export const terms = sqliteTable("terms", {
+  term: text().primaryKey(),
+  version: text().notNull(),
+  stamp: text().notNull(),
+});
+export const courses = sqliteTable(
+  "courses",
+  {
+    term: text().notNull(),
+    version: text().notNull(),
+    id: text().notNull(),
+    details: text().notNull(),
+    rules: text(),
+  },
+  (t) => [primaryKey({ columns: [t.term, t.version, t.id] })],
+);
+export const plans = sqliteTable("plans", {
+  id: text().primaryKey(),
+  payload: text().notNull(),
+  expires: integer().notNull(),
+});

@@ -1,0 +1,20 @@
+{
+  "term": "spring-2027",
+  "files": {
+    "schedule.xls": {
+      "original": "school_schedule_by_term.xls",
+      "timestamp": "2026-12-14T21:23:11+05:00",
+      "sha256": "64c0758a0301ac8203234656360b813eaaa1cdd182298072a093a388726c9fd7"
+    },
+    "schedule.pdf": {
+      "original": "school_schedule_by_term.pdf",
+      "timestamp": "2026-12-14T21:23:28+05:00",
+      "sha256": "6e674c9643e237dc4b68822630e05e020eefb113e3b52a33e9f94c056539579c"
+    },
+    "requirements.pdf": {
+      "original": "Course Requirements and Registration Priorities- (Undergraduate), Spring 2027.pdf",
+      "timestamp": "2026-12-14T21:24:05+05:00",
+      "sha256": "3f4eb3bb2563648e6c202456d77e3187661a3c9de2e89b6ba5e907c635a429c7"
+    }
+  }
+}
