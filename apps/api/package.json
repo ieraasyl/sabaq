@@ -8,6 +8,8 @@
     "build": "wrangler deploy --dry-run"
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "catalog:",
+    "@resvg/resvg-wasm": "catalog:",
     "@sabaq/shared": "workspace:*",
     "drizzle-orm": "latest",
     "hono": "latest"

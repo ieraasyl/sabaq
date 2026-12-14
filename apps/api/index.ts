@@ -1,3 +1,4 @@
+import { share } from "./share";
 import type { Bindings } from "./bindings";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -103,7 +104,12 @@ app.onError((_, c) => c.json(problem("server", "Service unavailable. Please retr
 app.notFound((c) => c.json(problem("missing", "Unknown endpoint."), 404));
 export type AppType = typeof app;
 export default {
-  fetch: app.fetch,
+  fetch(request: Request, env: Bindings, ctx: ExecutionContext) {
+    if (new URL(request.url).pathname.startsWith("/s/")) {
+      return share(request, env, ctx);
+    }
+    return app.fetch(request, env, ctx);
+  },
   async scheduled(_: ScheduledController, env: Bindings) {
     await env.DB.prepare("DELETE FROM plans WHERE expires<=?").bind(Date.now()).run();
   },

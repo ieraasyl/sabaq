@@ -15,8 +15,10 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
   await env.DB.prepare("INSERT INTO courses VALUES ('term','v','ANT110',?,'[]')")
     .bind(
       JSON.stringify({
+        id: "ANT110",
+        code: "ANT 110",
         sections: [
-          { id: "1L", component: "L" },
+          { id: "1L", component: "L", meetings: [{ day: "M", a: 540, b: 600 }] },
           { id: "2L", component: "L" },
         ],
       }),
@@ -40,8 +42,19 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
   const response = await post(["1L"]);
   expect(response.status).toBe(201);
   const { url: href } = await response.json<{ url: string }>();
+  const image = href + "/preview.png";
+  expect(await (await exports.default.fetch(href)).text()).toContain(image);
+  const preview = await exports.default.fetch(image);
+  expect(preview.headers.get("Cache-Control")).toBe("no-store");
+  expect(preview.headers.get("Content-Type")).toBe("image/png");
+  const data = new DataView(await preview.arrayBuffer());
+  expect(data.getUint32(16)).toBe(1200);
+  expect(data.getUint32(20)).toBe(630);
   const read = () => exports.default.fetch(url + "/" + href.split("/").pop());
+  expect((await exports.default.fetch(image)).headers.get("Cache-Control")).toBe("no-store");
   await env.DB.exec("UPDATE terms SET version='v2'");
+  expect(await (await exports.default.fetch(image)).text()).toBe("default preview");
+  await env.DB.exec("UPDATE terms SET version='v'");
   date.mockReturnValue(now + lifetime - 1);
   expect(await (await read()).json()).toEqual({
     term: "term",
@@ -49,5 +62,7 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
   });
   date.mockReturnValue(now + lifetime);
   expect((await read()).status).toBe(410);
+  expect(await (await exports.default.fetch(href)).text()).not.toContain(image);
+  expect(await (await exports.default.fetch(image)).text()).toBe("default preview");
   date.mockRestore();
 });
