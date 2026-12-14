@@ -1,0 +1,23 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalogMode: prefer
+
+catalog:
+  "@types/node": ^26.6.5
+  typescript: 7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0
+overrides:
+  vite@*: "catalog:"
+allowBuilds:
+  esbuild: true
+  workerd: true
+permissions:
+  "@tanstack/react-router":
+    skills: [react-router, router-query]
+  "@tanstack/router-plugin":
+    skills: [router-plugin]
+  "@ui-sdk/core":
+    skills: [ui-sdk]

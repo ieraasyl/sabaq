@@ -1,0 +1,24 @@
+{
+  "name": "@sabaq/api",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "build": "wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "@sabaq/shared": "workspace:*",
+    "drizzle-orm": "latest",
+    "hono": "latest"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "latest",
+    "@types/node": "catalog:",
+    "drizzle-kit": "latest",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "wrangler": "latest"
+  }
+}

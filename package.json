@@ -1,0 +1,41 @@
+{
+  "name": "sabaq",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ready": "vp check && vp test && vp run -r build",
+    "dev": "vp run --filter \"./apps/*\" --parallel dev",
+    "prepare": "mkdir -p apps/web/dist && vp config",
+    "migrate": "cd apps/api && node_modules/.bin/wrangler d1 migrations apply sabaq-db --local",
+    "migrate:prod": "cd apps/api && node_modules/.bin/wrangler d1 migrations apply sabaq-db --remote",
+    "types": "cd apps/api && node_modules/.bin/wrangler types",
+    "deploy": "cd apps/api && node_modules/.bin/wrangler deploy",
+    "import": ".venv/bin/python scripts/catalog.py",
+    "import:prod": ".venv/bin/python scripts/catalog.py --production",
+    "verify": ".venv/bin/python scripts/catalog.py --verify"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
+    "@types/node": "catalog:",
+    "eslint-plugin-better-tailwindcss": "latest",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.15.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
