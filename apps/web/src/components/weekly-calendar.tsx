@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { days, layout, overlap } from "@sabaq/shared";
+import { croppedHours, days, layout, overlap } from "@sabaq/shared";
 import type { Slot, Meeting } from "@sabaq/shared";
 import { clock, dayName, weekdays, roomLabel, instructorLabel, meetingTime } from "@/lib/format";
 export function gridBounds(meetings: Array<Meeting>) {
@@ -88,19 +88,29 @@ function CalendarEvent({
 
 export function Week({
   items,
+  crop = false,
   bounds,
   title,
   open,
 }: {
   items: Array<Slot>;
+  crop?: boolean;
   bounds?: ReturnType<typeof gridBounds>;
   title?: string;
   open?: (m: Slot) => void;
 }) {
   const timed = items.filter((m) => m.day && m.a !== null && m.b !== null);
-  const { start, end, cols } = bounds ?? gridBounds(timed);
+  const full = bounds ?? gridBounds(timed);
+  const { cols } = full;
+  const fitted = crop ? croppedHours(timed) : null;
+  const { start, end } = fitted ?? full;
   return (
-    <section className={title ? "paper" : "week"}>
+    <section
+      className={title ? "paper" : "week"}
+      style={
+        fitted && !title ? ({ "--visible-hours": end - start } as React.CSSProperties) : undefined
+      }
+    >
       {title && <strong className="weekTitle">{title}</strong>}
       <div
         className="gridweek"

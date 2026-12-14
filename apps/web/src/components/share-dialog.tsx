@@ -58,8 +58,8 @@ export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string
           <DialogHeader>
             <DialogTitle>Share schedule</DialogTitle>
             <DialogDescription>
-              Anyone with this link can view these sections for 90 days. Your plan name, backups and
-              later edits stay private.
+              Anyone with this link can view these sections for 90 days. Your plan name and later
+              edits stay private.
             </DialogDescription>
           </DialogHeader>
           <InputGroup>

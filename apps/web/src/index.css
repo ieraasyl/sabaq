@@ -161,7 +161,7 @@
 .week,
 .paper {
   --day-heading: 40px;
-  --hour: max(62px, calc((100cqh - var(--day-heading)) / 11));
+  --hour: max(62px, calc((100cqh - var(--day-heading)) / var(--visible-hours, 11)));
   min-width: 740px;
   background: var(--background);
   overflow: clip;
@@ -246,15 +246,6 @@
     transition:
       background-color 120ms var(--ease-snappy),
       color 120ms var(--ease-snappy);
-  }
-  .bookmark-star {
-    transition:
-      scale 160ms var(--ease-snappy),
-      opacity 120ms var(--ease-snappy);
-  }
-  .bookmark-star[data-saved="false"] {
-    scale: 0.75;
-    transition-duration: 90ms;
   }
   :is([data-slot="dialog-content"], [data-slot="dialog-backdrop"]) {
     transition: opacity 160ms var(--ease-snappy);

@@ -1,6 +1,6 @@
 import { snapshot } from "@sabaq/shared";
 import type { Plan } from "@sabaq/shared";
-export type Named = Plan & { name: string; backups?: Record<string, Array<string>> };
+export type Named = Plan & { name: string };
 export type Library = { plans: Array<Named>; active: number };
 export const blank = (term = "spring-2027", name = "My schedule"): Named => ({
   term,
@@ -24,7 +24,10 @@ export function restore() {
     ) {
       throw Error();
     }
-    return data;
+    return {
+      active: data.active,
+      plans: data.plans.map(({ name, term, courses }) => ({ name, term, courses })),
+    };
   } catch {
     return null;
   }

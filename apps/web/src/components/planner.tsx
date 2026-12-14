@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { choose, slots } from "@sabaq/shared";
 import type { Plan } from "@sabaq/shared";
-import { X } from "lucide-react";
+import { Crop, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { catalogQuery } from "@/lib/queries";
 import { exportIcs, exportPng, eligible } from "@/lib/export";
@@ -22,6 +22,21 @@ export function Planner({ shared }: { shared?: Plan }) {
   const [notice, tell] = useState(""),
     [expanded, expand] = useState(""),
     [preview, show] = useState("");
+  const [crop, setCrop] = useState(() => {
+    try {
+      return localStorage.getItem("sabaq.crop") === "true";
+    } catch {
+      return false;
+    }
+  });
+  function toggleCrop() {
+    setCrop(!crop);
+    try {
+      localStorage.setItem("sabaq.crop", String(!crop));
+    } catch {
+      // Keep the view preference in memory when storage is unavailable.
+    }
+  }
   const [printing, setPrinting] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
 
@@ -149,34 +164,37 @@ export function Planner({ shared }: { shared?: Plan }) {
             </AlertAction>
           </Alert>
         )}
-        {current ? (
-          <Sections
-            key={active + "/" + current.id}
-            details={<CourseDetails current={current} term={term} />}
-            course={current}
-            ids={selectedIds}
-            selected={selected}
-            readonly={!!shared}
-            show={show}
-            pick={(s) => edit(choose(plan, current, s))}
-            backups={plan.backups?.[current.id] ?? []}
-            bookmark={(id) => {
-              const saved = plan.backups?.[current.id] ?? [];
-              edit({
-                backups: {
-                  ...plan.backups,
-                  [current.id]: saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id],
-                },
-              });
-            }}
-          />
-        ) : (
-          <div className="flex h-14 shrink-0 items-center border-b px-4 text-sm text-muted-foreground">
-            {courses.length ? "Select a course to see sections" : "Add a course to see sections"}
-          </div>
-        )}
+        <div className="@container flex h-14 shrink-0 items-center gap-2 overflow-x-auto border-b px-4">
+          {current ? (
+            <Sections
+              key={active + "/" + current.id}
+              details={<CourseDetails current={current} term={term} />}
+              course={current}
+              ids={selectedIds}
+              selected={selected}
+              readonly={!!shared}
+              show={show}
+              pick={(s) => edit(choose(plan, current, s))}
+            />
+          ) : (
+            <div className="flex-1 text-sm text-muted-foreground">
+              {courses.length ? "Select a course to see sections" : "Add a course to see sections"}
+            </div>
+          )}
+          <Button
+            size="sm"
+            variant={crop ? "secondary" : "outline"}
+            title="Crop schedule"
+            aria-pressed={crop}
+            onClick={toggleCrop}
+          >
+            <Crop />
+            Crop
+          </Button>
+        </div>
         <div className="canvas">
           <Week
+            crop={crop}
             bounds={bounds}
             items={preview ? slots(plan, all, preview) : selected}
             open={(m) => focusSection(m.course, m.section)}
@@ -185,7 +203,7 @@ export function Planner({ shared }: { shared?: Plan }) {
         {printing && (
           <div inert className="offscreen">
             <div ref={paper}>
-              <Week items={selected} title={"sabaq / " + name + " / " + term} />
+              <Week crop={crop} items={selected} title={"sabaq / " + name + " / " + term} />
             </div>
           </div>
         )}

@@ -117,6 +117,23 @@ export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
 export function hue(id: string) {
   return id.split("").reduce((h, ch) => (h * 137 + ch.charCodeAt(0) * 67) % 360, 0);
 }
+export function croppedHours(items: Array<Slot>) {
+  let start = Infinity;
+  let end = -Infinity;
+  let selected = false;
+  for (const m of items) {
+    if (!m.day || m.a === null || m.b === null) {
+      continue;
+    }
+    if (!m.preview) {
+      selected = true;
+    }
+    start = Math.min(start, Math.floor(m.a / 60));
+    end = Math.max(end, Math.ceil(m.b / 60));
+  }
+  return selected && end > start ? { start, end } : null;
+}
+
 export function layout(items: Array<Slot>) {
   const sorted = items.filter((m) => m.a !== null && m.b !== null).sort((x, y) => x.a! - y.a!);
   const output: Array<{ m: Slot; lane: number; count: number }> = [];

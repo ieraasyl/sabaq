@@ -16,7 +16,7 @@ See [README.md](README.md) for local setup. Run commands from the repository roo
 
 - `packages/shared` owns plan validation, section selection, conflict detection and calendar layout. Keep the workflow and the API on the same [registrar schedule](packages/shared/schedule.ts).
 - [apps/api/index.ts](apps/api/index.ts) exports the Hono RPC type consumed by [the web client](apps/web/src/lib/api.ts). Return errors as `{ code, message }` and branch on `code`. Keep Worker bindings in [bindings.d.ts](apps/api/bindings.d.ts).
-- Keep plan names and backups in browser storage. Share links grant read access to frozen selections against the current term catalog for 90 days. Check expiry on every read. The daily Worker trigger removes expired shares.
+- Keep plan names in browser storage. Share links grant read access to frozen selections against the current term catalog for 90 days. Check expiry on every read. The daily Worker trigger removes expired shares.
 - Keep Python code in `apps/catalog/src/catalog` and pytest tests in `apps/catalog/tests`. Mark local Worker tests with `@pytest.mark.integration`.
 - Keep the three registrar reports and their manifest together under `data/TERM`, outside public assets. Preserve course and section IDs across imports. Keep unavailable selections in local plans.
 - Use TanStack file routes in `apps/web/src/routes`. Target Baseline Newly Available. Keep the absolute `/og.png` URL in [index.html](apps/web/index.html) aligned with the production hostname.

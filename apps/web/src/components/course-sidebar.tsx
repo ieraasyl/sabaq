@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMemo, useState } from "react";
-import { CalendarDays, Search, X } from "lucide-react";
+import { CalendarDays, ExternalLink, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
 import type { Course, Plan } from "@sabaq/shared";
 import { instructorLabel } from "@/lib/format";
@@ -65,20 +65,22 @@ function CatalogStatus({ term }: { term: string }) {
     return null;
   }
   return (
-    <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
+    <>
       {info.delayed && (
-        <p role="status" className="font-medium text-warning">
-          Schedule verification delayed
-        </p>
+        <>
+          <p role="status" className="font-medium text-warning">
+            Schedule verification delayed
+          </p>
+          <a
+            className="w-fit underline-offset-4 hover:underline"
+            href="https://registrar.nu.edu.kz/course-schedules"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Check NU Registrar
+          </a>
+        </>
       )}
-      <a
-        className="w-fit underline-offset-4 hover:underline"
-        href="https://registrar.nu.edu.kz/course-schedules"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {info.delayed ? "Check NU Registrar" : "NU Registrar"} (Almaty time)
-      </a>
       <span>
         Updated <time dateTime={info.stamp}>{dateFormat.format(new Date(info.stamp))}</time>
       </span>
@@ -87,7 +89,7 @@ function CatalogStatus({ term }: { term: string }) {
           Checked <time dateTime={info.checked}>{dateFormat.format(new Date(info.checked))}</time>
         </span>
       )}
-    </SidebarFooter>
+    </>
   );
 }
 
@@ -306,7 +308,17 @@ export function CourseSidebar({
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <CatalogStatus term={term} />
+      <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
+        <CatalogStatus term={term} />
+        <a
+          href="https://github.com/ieraasyl/sabaq"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex w-fit items-center gap-1 underline-offset-4 hover:underline"
+        >
+          GitHub <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      </SidebarFooter>
     </Sidebar>
   );
 }

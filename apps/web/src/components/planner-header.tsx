@@ -57,7 +57,7 @@ export function PlannerHeader({
     ask({
       title,
       name: p.name,
-      description: "Saved in this browser, including any backup sections.",
+      description: "Saved in this browser.",
       confirm: "Save",
       submit: (label) => {
         if (create({ ...p, name: label }) && shared) {

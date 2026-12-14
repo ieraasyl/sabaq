@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { render, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Planner } from "./planner";
+import { restore } from "@/lib/storage";
 import { meeting } from "@/lib/meeting.fixture";
 import type { Plan } from "@sabaq/shared";
 const course = {
@@ -35,7 +36,7 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   const view = mount();
   expect(view.container.querySelector(".week")?.firstElementChild?.className).toBe("gridweek");
   expect(view.getByText("Schedule verification delayed")).toBeTruthy();
-  expect(view.getByRole("link", { name: /Check NU Registrar/ }).getAttribute("href")).toBe(
+  expect(view.getByRole("link", { name: "Check NU Registrar" }).getAttribute("href")).toBe(
     "https://registrar.nu.edu.kz/course-schedules",
   );
   expect(view.getByText("Spring 2027")).toBeTruthy();
@@ -86,6 +87,11 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
   expect(view.queryByText("Free")).toBeNull();
   expect(view.container.querySelectorAll(".weekday")).toHaveLength(6);
+  const crop = view.getByRole("button", { name: "Crop" });
+  expect(crop.parentElement?.contains(view.getByText("Course details"))).toBe(true);
+  expect(crop.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(crop);
+  expect(view.container.querySelector(".hours")?.textContent).toBe("Time09:00");
   const lab = view.getByRole("button", { name: "1Lb" });
   const second = view.getByRole("button", { name: "2L" });
   fireEvent.click(lab);
@@ -95,12 +101,8 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   fireEvent.click(lab);
   fireEvent.click(button);
   expect(second.getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(view.getByText("Edit backups"));
-  fireEvent.click(second);
-  expect(second.getAttribute("aria-description")).toContain("Backup");
   expect(view.container.querySelector("aside .meeting-details")).toBeNull();
   expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
-  fireEvent.click(view.getByText("Done editing"));
   fireEvent.click(view.getByRole("button", { name: "Remove ANT 110" }));
   fireEvent.click(view.getByText("Undo"));
   expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
@@ -129,9 +131,6 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   const reload = mount();
   expect(reload.getByText("Autumn")).toBeTruthy();
   fireEvent.click(reload.getByText("ANT 110"));
-  expect(reload.getByRole("button", { name: "2L" }).getAttribute("aria-description")).toContain(
-    "Backup",
-  );
   fireEvent.click(reload.getByText("Course details"));
   const sections = await reload.findByLabelText("All sections");
   expect(reload.queryByText(/Enrollment as of|2027-01-11 to 2027-04-22/)).toBeNull();
@@ -140,7 +139,7 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   const rows = within(sections).getAllByRole("rowheader", { hidden: true });
   expect(rows).toHaveLength(3);
   expect(sections.textContent).toContain("Tue, Thu");
-  expect(reload.queryByText(/Backups:|Selected sections|Other sections/)).toBeNull();
+  expect(reload.queryByText(/Selected sections|Other sections/)).toBeNull();
   expect(rows.map((row) => row.textContent)).toEqual(["1L", "2L", "1Lb"]);
   const sectionsTab = reload.getByText("Sections", { selector: '[role="tab"]' });
   const rulesTab = reload.getByText("Registration rules", { selector: '[role="tab"]' });
@@ -151,6 +150,7 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   expect(sectionsTab.getAttribute("aria-selected")).toBe("true");
   reload.unmount();
   const preview = mount({ term, courses: [{ id: "ANT110", sections: ["1L"] }] });
+  expect(preview.getByRole("button", { name: "Crop" }).getAttribute("aria-pressed")).toBe("true");
   await waitFor(() => expect(preview.container.querySelectorAll(".week .event")).toHaveLength(2));
   expect(localStorage.getItem("sabaq")).toBe(saved);
 });
@@ -185,4 +185,38 @@ test("search reveals later courses by scrolling and by keyboard after changing q
     fireEvent.keyDown(input, { key: "ArrowDown" });
   }
   expect(await view.findByText("TEST 14")).toBeTruthy();
+});
+
+test("older plans retain selected sections when restored", () => {
+  const plan = {
+    name: "Spring",
+    term: "spring-2027",
+    courses: [{ id: "ANT110", sections: ["1L"] }],
+  };
+  localStorage.setItem(
+    "sabaq",
+    JSON.stringify({ active: 0, plans: [{ ...plan, backups: { ANT110: ["2L"] } }] }),
+  );
+  expect(restore()).toEqual({ active: 0, plans: [plan] });
+});
+
+test("current catalog shows timestamps without a registrar link", () => {
+  const client = new QueryClient();
+  const term = "spring-2027";
+  client.setQueryData(["catalog", term], [course]);
+  client.setQueryData(
+    ["terms"],
+    [{ term, stamp: "2026-12-14T21:23:11+05:00", checked: "2026-12-14T19:49:16Z", delayed: false }],
+  );
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Planner />
+    </QueryClientProvider>,
+  );
+  expect(view.getByText(/14 Dec 2026.*21:23/)).toBeTruthy();
+  expect(view.getByText(/15 Dec 2026.*00:49/)).toBeTruthy();
+  expect(view.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe(
+    "https://github.com/ieraasyl/sabaq",
+  );
+  expect(view.queryByText(/NU Registrar|Almaty time|Schedule verification delayed/)).toBeNull();
 });

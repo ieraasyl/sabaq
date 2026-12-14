@@ -48,3 +48,33 @@ test("previewing an earlier meeting keeps the selected event mounted", () => {
   view.rerender(<Week items={[earlier, slot]} />);
   expect(view.getByText(slot.label)).toBe(original);
 });
+
+test("crop rounds outwards, preserves days and expands only during previews", () => {
+  const slot = {
+    ...meeting,
+    a: 615,
+    b: 725,
+    course: "ANT110",
+    section: "1L",
+    label: "ANT 110",
+    preview: false,
+    color: 0,
+  };
+  const preview = { ...slot, section: "2L", a: 480, b: 530, preview: true };
+  const bounds = gridBounds([{ ...meeting, day: "S" }]);
+  const week = (items: Array<typeof slot>) => <Week crop bounds={bounds} items={items} />;
+  const view = render(week([preview]));
+  const labels = () => view.container.querySelector(".hours")?.textContent;
+  expect(labels()).toContain("18:00");
+  view.rerender(week([slot, preview]));
+  expect(labels()).toContain("08:00");
+  view.rerender(week([slot]));
+  expect(labels()).toBe("Time10:0011:0012:00");
+  expect(view.container.querySelectorAll(".weekday")).toHaveLength(7);
+  view.rerender(<Week items={[slot]} title="Print" />);
+  expect(labels()).toContain("18:00");
+  expect(view.container.querySelectorAll(".weekday")).toHaveLength(6);
+  view.rerender(<Week crop items={[slot]} title="Print" />);
+  expect(view.container.querySelectorAll(".weekday")).toHaveLength(6);
+  expect(labels()).toBe("Time10:0011:0012:00");
+});
