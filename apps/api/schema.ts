@@ -3,6 +3,7 @@ export const terms = sqliteTable("terms", {
   term: text().primaryKey(),
   version: text().notNull(),
   stamp: text().notNull(),
+  checked: text(),
 });
 export const courses = sqliteTable(
   "courses",

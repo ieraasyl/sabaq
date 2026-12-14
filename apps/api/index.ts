@@ -18,9 +18,10 @@ const app = new Hono<{ Bindings: Bindings }>()
   .get("/terms", async (c) =>
     c.json(
       (
-        await c.env.DB.prepare("SELECT term,stamp FROM terms ORDER BY stamp DESC").all<{
+        await c.env.DB.prepare("SELECT term,stamp,checked FROM terms ORDER BY stamp DESC").all<{
           term: string;
           stamp: string;
+          checked: string | null;
         }>()
       ).results,
     ),

@@ -91,6 +91,7 @@ export function Planner({ shared }: { shared?: Plan }) {
       style={{ "--sidebar-width": "19rem" } as React.CSSProperties}
     >
       <CourseSidebar
+        term={term}
         catalog={all}
         courses={courses}
         current={expanded}

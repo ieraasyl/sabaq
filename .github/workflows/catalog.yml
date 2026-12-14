@@ -1,0 +1,51 @@
+name: Sync registrar catalog
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: Review key from a held sync. Leave empty for a normal check.
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: registrar-sync
+  cancel-in-progress: false
+env:
+  TERM_SLUG: spring-2027
+  REGISTRAR_ID: "826"
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74
+        with:
+          version: 1.10.0
+          node-version-file: .node-version
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+      - name: Download and reconcile all three reports
+        run: vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"
+      - name: Compare with active D1 and release routine updates
+        id: release
+        env:
+          REVIEW_KEY: ${{ inputs.approval }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: vp run sync:prod "$TERM_SLUG" --release "$RUNNER_TEMP/snapshot" --approval "$REVIEW_KEY"
+      - name: Archive changed or held snapshot
+        if: always() && steps.release.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: registrar-${{ env.TERM_SLUG }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/snapshot
+          retention-days: 30
+          if-no-files-found: error

@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { useMemo, useState } from "react";
 import { CalendarDays, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
@@ -6,6 +8,7 @@ import { instructorLabel } from "@/lib/format";
 import {
   Sidebar,
   SidebarHeader,
+  SidebarFooter,
   SidebarContent,
   SidebarGroup,
   SidebarGroupLabel,
@@ -39,7 +42,51 @@ import { Separator } from "@/components/ui/separator";
 
 const pageSize = 12;
 
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Almaty",
+});
+
+function CatalogStatus({ term }: { term: string }) {
+  const { data } = useQuery({
+    queryKey: ["terms"],
+    queryFn: async () => {
+      const response = await api.terms.$get();
+      if (!response.ok) {
+        throw Error("Unable to load catalog dates");
+      }
+      return response.json();
+    },
+  });
+  const info = data?.find((item) => item.term === term);
+  if (!info || !Number.isFinite(Date.parse(info.stamp))) {
+    return null;
+  }
+  return (
+    <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
+      <a
+        className="w-fit underline-offset-4 hover:underline"
+        href="https://registrar.nu.edu.kz/course-schedules"
+        target="_blank"
+        rel="noreferrer"
+      >
+        NU Registrar (Almaty time)
+      </a>
+      <span>
+        Updated <time dateTime={info.stamp}>{dateFormat.format(new Date(info.stamp))}</time>
+      </span>
+      {info.checked && (
+        <span>
+          Checked <time dateTime={info.checked}>{dateFormat.format(new Date(info.checked))}</time>
+        </span>
+      )}
+    </SidebarFooter>
+  );
+}
+
 export function CourseSidebar({
+  term,
   catalog,
   courses,
   current,
@@ -49,6 +96,7 @@ export function CourseSidebar({
   open,
   remove,
 }: {
+  term: string;
   catalog: Array<Course>;
   courses: Plan["courses"];
   current: string;
@@ -252,6 +300,7 @@ export function CourseSidebar({
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
+      <CatalogStatus term={term} />
     </Sidebar>
   );
 }

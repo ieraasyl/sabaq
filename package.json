@@ -14,6 +14,8 @@
     "deploy": "cd apps/api && node_modules/.bin/wrangler deploy",
     "import": ".venv/bin/python scripts/catalog.py",
     "import:prod": ".venv/bin/python scripts/catalog.py --production",
+    "sync": ".venv/bin/python scripts/sync.py",
+    "sync:prod": ".venv/bin/python scripts/sync.py --production",
     "verify": ".venv/bin/python scripts/catalog.py --verify"
   },
   "devDependencies": {

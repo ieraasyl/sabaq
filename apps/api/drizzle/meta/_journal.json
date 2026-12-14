@@ -8,6 +8,13 @@
       "when": 1797268402790,
       "tag": "0000_shallow_jamie_braddock",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797277735734,
+      "tag": "0001_catalog_checked",
+      "breakpoints": true
     }
   ]
 }

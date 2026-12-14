@@ -1,0 +1,1 @@
+ALTER TABLE `terms` ADD `checked` text;

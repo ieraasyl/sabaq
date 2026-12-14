@@ -15,6 +15,7 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
       - run: vp run verify spring-2027
+      - run: .venv/bin/python -m unittest discover -s scripts -p test_sync.py
       - run: vp run ready
       - run: |
           vp run migrate
@@ -39,11 +40,10 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
       - run: vp run --filter @sabaq/web build
-      - name: Migrate, publish catalog and deploy
+      - name: Migrate and deploy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           vp run migrate:prod
-          vp run import:prod spring-2027
           vp run deploy

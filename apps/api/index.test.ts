@@ -11,7 +11,7 @@ declare global {
 }
 test("immutable snapshots validate components and expire exactly at 90 days", async () => {
   await applyD1Migrations(env.DB, env.MIGRATIONS);
-  await env.DB.exec("INSERT INTO terms VALUES ('term','v','date')");
+  await env.DB.exec("INSERT INTO terms(term,version,stamp) VALUES ('term','v','date')");
   await env.DB.prepare("INSERT INTO courses VALUES ('term','v','ANT110',?,'[]')")
     .bind(
       JSON.stringify({
@@ -22,6 +22,8 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
       }),
     )
     .run();
+  const terms = await exports.default.fetch("https://example.org/api/terms");
+  expect(await terms.json()).toEqual([{ term: "term", stamp: "date", checked: null }]);
   const url = "https://example.org/api/plans";
   const post = (sections: Array<string>) =>
     exports.default.fetch(url, {
