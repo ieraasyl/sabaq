@@ -1,6 +1,10 @@
-# sabaq
+[![sabaq, a course planner for Nazarbayev University](apps/web/public/og.png)](https://sabaq.ieraasyl.workers.dev)
 
-Weekly timetable planner for Nazarbayev University undergraduates.
+**[Open sabaq](https://sabaq.ieraasyl.workers.dev)** | [Run locally](#run-locally) | [Catalog guide](data/README.md)
+
+Build a weekly timetable for your undergraduate courses at Nazarbayev University. Choose sections, spot overlapping classes, and save alternative plans in your browser.
+
+Share a read-only copy with a friend. The link keeps your section choices fixed for 90 days and shows the latest catalog details. Your plan name stays on your device.
 
 ## Run locally
 
@@ -17,3 +21,7 @@ vp run dev
 Open [localhost:5173](http://localhost:5173) and add a course to your timetable. Plans autosave in your browser. The local Worker serves the included Spring 2027 catalog from D1.
 
 See [AGENTS.md](AGENTS.md) for development and deployment, and [the catalog guide](data/README.md) for registrar updates and recovery.
+
+## License
+
+The source code is available under the [MIT License](LICENSE). The registrar reports in `data/` are excluded from this license.
