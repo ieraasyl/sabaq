@@ -320,9 +320,6 @@ html.dark {
 .credit-value {
   background-color: color-mix(in oklch, var(--foreground) 3%, var(--sidebar));
 }
-.credit-total {
-  background-color: color-mix(in oklch, var(--foreground) 11%, var(--sidebar));
-}
 .section-option[data-conflict] {
   --control-hover: color-mix(in oklch, var(--conflict) 12%, var(--background));
   --control-selected: color-mix(in oklch, var(--conflict) 16%, var(--background));

@@ -56,6 +56,7 @@ export function Planner({ shared }: { shared?: Plan }) {
     () => gridBounds(catalog.data?.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
     [catalog.data],
   );
+  const chosen = courses.map((item) => ({ item, c: all.find((c) => c.id === item.id) }));
   const selected = slots(plan, all);
 
   async function png() {
@@ -97,8 +98,8 @@ export function Planner({ shared }: { shared?: Plan }) {
       el?.focus();
     });
   }
-  const current = all.find((c) => c.id === expanded && courses.some((item) => item.id === c.id));
-  const selectedIds = courses.find((item) => item.id === expanded)?.sections ?? [];
+  const expandedCourse = chosen.find(({ item }) => item.id === expanded);
+  const current = expandedCourse?.c;
 
   return (
     <SidebarProvider
@@ -108,7 +109,7 @@ export function Planner({ shared }: { shared?: Plan }) {
       <CourseSidebar
         term={term}
         catalog={all}
-        courses={courses}
+        chosen={chosen}
         current={expanded}
         readonly={!!shared}
         loading={catalog.isPending}
@@ -170,7 +171,7 @@ export function Planner({ shared }: { shared?: Plan }) {
               key={active + "/" + current.id}
               details={<CourseDetails current={current} term={term} />}
               course={current}
-              ids={selectedIds}
+              ids={expandedCourse.item.sections}
               selected={selected}
               readonly={!!shared}
               show={show}

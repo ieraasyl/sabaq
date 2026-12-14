@@ -39,17 +39,21 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   expect(view.getByRole("link", { name: "Check NU Registrar" }).getAttribute("href")).toBe(
     "https://registrar.nu.edu.kz/course-schedules",
   );
-  expect(view.getByText("Spring 2027")).toBeTruthy();
+  expect(view.container.querySelector("header")?.textContent).not.toMatch(/Spring 2027|ECTS/);
   expect(view.getByText(/14 Dec 2026.*21:23/)).toBeTruthy();
   expect(view.getByText(/15 Dec 2026.*00:49/)).toBeTruthy();
   expect(view.queryByRole("combobox", { name: "Term" })).toBeNull();
   expect(view.getByRole("combobox", { name: "Plan" }).textContent).toContain("My schedule");
-  const sidebarToggle = view.getByRole("button", { name: "Toggle Sidebar" });
-  fireEvent.click(sidebarToggle);
+  const header = within(view.container.querySelector("header")!);
+  const sidebar = within(view.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!);
+  expect(header.getByRole("link", { name: "GitHub" })).toBeTruthy();
+  fireEvent.click(sidebar.getByRole("button", { name: "Toggle Sidebar" }));
   expect(view.container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state")).toBe(
     "collapsed",
   );
-  fireEvent.click(sidebarToggle);
+  expect(header.getByRole("link", { name: "GitHub" })).toBeTruthy();
+  fireEvent.click(header.getByRole("button", { name: "Toggle Sidebar" }));
+  expect(header.getByRole("link", { name: "GitHub" })).toBeTruthy();
   fireEvent.click(view.getByRole("button", { name: "Plan actions" }));
   fireEvent.click(await view.findByText("Rename"));
   fireEvent.change(await view.findByLabelText("Plan name"), { target: { value: "Autumn" } });

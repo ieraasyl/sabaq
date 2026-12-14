@@ -1,5 +1,5 @@
 import { ThemeSwitcher } from "./theme-switcher";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import {
   Select,
   SelectTrigger,
@@ -9,7 +9,6 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -54,6 +53,7 @@ export function PlannerHeader({
   const { plans, active, plan, edit, create, remove, select, canUndo, canRedo, undo, redo } =
     library;
   const { name, term } = plan;
+  const { isMobile, open } = useSidebar();
   function add(p: Named, title = "New plan") {
     ask({
       title,
@@ -69,8 +69,7 @@ export function PlannerHeader({
   }
   return (
     <header className="@container flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
-      <SidebarTrigger className="-ml-2" />
-      <Separator orientation="vertical" className="mx-1 h-4 data-vertical:self-center" />
+      {(isMobile || !open) && <SidebarTrigger className="-ml-2" />}
       {shared ? (
         <>
           <Badge variant="secondary">Shared preview</Badge>
@@ -83,9 +82,6 @@ export function PlannerHeader({
         </>
       ) : (
         <>
-          <span className="text-sm whitespace-nowrap text-muted-foreground">
-            {term.charAt(0).toUpperCase() + term.slice(1).replaceAll("-", " ")}
-          </span>
           <Select
             value={String(active)}
             onValueChange={(value) => {
@@ -94,12 +90,7 @@ export function PlannerHeader({
               }
             }}
           >
-            <SelectTrigger
-              size="sm"
-              aria-label="Plan"
-              title={name}
-              className="w-40 @max-md:w-[calc(100%-11rem)]"
-            >
+            <SelectTrigger size="sm" aria-label="Plan" title={name} className="w-40 @max-md:w-28">
               <SelectValue className="truncate" />
             </SelectTrigger>
             <SelectContent>

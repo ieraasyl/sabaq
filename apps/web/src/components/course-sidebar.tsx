@@ -8,10 +8,10 @@ import { instructorLabel } from "@/lib/format";
 import {
   Sidebar,
   SidebarHeader,
+  SidebarTrigger,
   SidebarFooter,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
@@ -96,7 +96,7 @@ function CatalogStatus({ term }: { term: string }) {
 export function CourseSidebar({
   term,
   catalog,
-  courses,
+  chosen,
   current,
   readonly,
   loading,
@@ -106,7 +106,7 @@ export function CourseSidebar({
 }: {
   term: string;
   catalog: Array<Course>;
-  courses: Plan["courses"];
+  chosen: Array<{ item: Plan["courses"][number]; c: Course | undefined }>;
   current: string;
   readonly: boolean;
   loading: boolean;
@@ -120,7 +120,7 @@ export function CourseSidebar({
     setQuery(value);
     setLimit(pageSize);
   }
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, open: sidebarOpen, setOpenMobile } = useSidebar();
   const results = useMemo(
     () => (q.trim() ? catalog.filter((c) => search(c, q)) : []),
     [catalog, q],
@@ -131,7 +131,6 @@ export function CourseSidebar({
       setLimit(limit + pageSize);
     }
   }
-  const chosen = courses.map((item) => ({ item, c: catalog.find((c) => c.id === item.id) }));
   function navigate(id: string, section?: string) {
     query("");
     if (isMobile) {
@@ -142,10 +141,13 @@ export function CourseSidebar({
   return (
     <Sidebar>
       <SidebarHeader className="gap-0 px-4 py-0">
-        <h1 className="flex h-14 items-center gap-2 text-xl font-bold tracking-tight">
-          <CalendarDays />
-          sabaq
-        </h1>
+        <div className="flex h-14 items-center justify-between">
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+            <CalendarDays />
+            sabaq
+          </h1>
+          {(isMobile || sidebarOpen) && <SidebarTrigger />}
+        </div>
         {!readonly && (
           <div className="grid h-14 items-center">
             <Combobox<string>
@@ -206,7 +208,7 @@ export function CourseSidebar({
                             <span className="text-xs font-normal text-muted-foreground">
                               {c.credits} ECTS
                             </span>
-                            {courses.some((item) => item.id === c.id) && (
+                            {chosen.some(({ item }) => item.id === c.id) && (
                               <span className="ml-auto text-xs text-muted-foreground">In plan</span>
                             )}
                           </div>
@@ -234,12 +236,6 @@ export function CourseSidebar({
       <Separator />
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="justify-between px-2">
-            Courses
-            <Badge variant="secondary" className="credit-total border-0 font-semibold">
-              {chosen.reduce((total, { c }) => total + (c?.credits ?? 0), 0)} ECTS
-            </Badge>
-          </SidebarGroupLabel>
           {loading ? (
             <div className="flex items-center gap-2 p-2 text-sm">
               <Spinner />
@@ -254,7 +250,7 @@ export function CourseSidebar({
                 </Button>
               </AlertDescription>
             </Alert>
-          ) : !courses.length ? (
+          ) : !chosen.length ? (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
