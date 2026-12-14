@@ -81,6 +81,7 @@ export function overlap(x: Meeting, y: Meeting) {
 }
 export const lifetime = 90 * 86_400_000;
 export type Slot = Meeting & {
+  component?: string;
   label: string;
   course: string;
   section: string;
@@ -103,6 +104,7 @@ export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
             label: c.code.split("/")[0] + " " + s.id,
             course: c.id,
             section: s.id,
+            component: s.component,
             preview: !selected,
             color: hue(c.id),
           });
@@ -136,4 +138,15 @@ export function layout(items: Array<Slot>) {
     }
   }
   return output;
+}
+
+export function instructorMatches(c: Course, q: string) {
+  const needle = normalize(q);
+  return c.sections.filter((s) => s.meetings.some((m) => normalize(m.faculty).includes(needle)));
+}
+export function conflictsFor(c: Course, s: Section, selected: Array<Slot>) {
+  const replaced = new Set(c.sections.filter((x) => x.component === s.component).map((x) => x.id));
+  return selected.filter(
+    (m) => !(m.course === c.id && replaced.has(m.section)) && s.meetings.some((x) => overlap(x, m)),
+  );
 }

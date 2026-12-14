@@ -1,5 +1,5 @@
 import { test, expect } from "vite-plus/test";
-import { choose, slots, overlap, search } from "./index.ts";
+import { choose, slots, overlap, search, instructorMatches, conflictsFor } from "./index.ts";
 const meeting = {
   day: "T",
   start: "2027-01-11",
@@ -52,4 +52,19 @@ test("aliases, previews and independent components", () => {
       "2" + part,
     ]);
   }
+});
+test("find instructors across sections and exclude the section being replaced", () => {
+  const lecture = { id: "1L", component: "L", meetings: [meeting] };
+  const alternative = { ...lecture, id: "2L" };
+  const c = {
+    id: "A",
+    title: "Course",
+    code: "A",
+    credits: 6,
+    us: 3,
+    sections: [lecture, alternative],
+  };
+  const selected = slots({ term: "spring", courses: [{ id: "A", sections: ["1L"] }] }, [c]);
+  expect(instructorMatches(c, "ab")).toEqual([lecture, alternative]);
+  expect(conflictsFor(c, alternative, selected)).toEqual([]);
 });

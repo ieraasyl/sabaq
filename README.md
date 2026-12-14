@@ -16,14 +16,20 @@ vp run import spring-2027
 vp run dev
 ```
 
-Open http://localhost:5173. Vite proxies /api to Wrangler on 8787. Both use local D1. In a second terminal run the following checks. The Python test writes the Spring catalog twice and creates a local share.
+Open http://localhost:5173. Vite proxies /api to Wrangler on 8787. Both use local D1.
+
+To preview the production frontend, stop `vp run dev` to free port 8787, then run `vp run preview`. Open http://localhost:8787. Wrangler serves the built frontend and API with local D1. Restart the preview to rebuild after frontend changes.
+
+With `vp run dev` running, run the following checks in a second terminal. The Python test writes the Spring catalog twice and creates a local share.
 
 ```sh
 vp run ready
 .venv/bin/python scripts/test_catalog.py
 ```
 
-The ready task runs formatting, type-aware lint and type checks, Vitest projects and recursive builds. Regenerate the Worker declarations with `vp run types` and the route tree with `vp run --filter @sabaq/web build`. Commit both outputs. Generate migrations from apps/api with `vpx drizzle-kit generate --dialect sqlite --schema schema.ts --out drizzle` and review SQL before release.
+The ready task runs formatting, type-aware lint and type checks, Vitest projects and recursive builds. Regenerate the Worker declarations with `vp run types` and the route tree and class merge tables with `vp run --filter @sabaq/web build`. Commit generated declarations and `apps/web/src/lib/cn-tables.ts` when they change. Generate migrations from apps/api with `vpx drizzle-kit generate --dialect sqlite --schema schema.ts --out drizzle` and review SQL before release.
+
+The web build targets Baseline Newly Available. The static share preview at `/og.png` uses an illustrative schedule. Its absolute URL in `apps/web/index.html` should follow the production hostname.
 
 ## Catalog
 

@@ -1,0 +1,178 @@
+import { expect, test } from "vite-plus/test";
+import { render, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Planner } from "./planner";
+import { meeting } from "@/lib/meeting.fixture";
+import type { Plan } from "@sabaq/shared";
+const course = {
+  id: "ANT110",
+  code: "ANT 110",
+  title: "Anthropology",
+  credits: 6,
+  us: 3,
+  sections: [
+    { component: "L", id: "1L", meetings: [{ ...meeting, day: "T" }, meeting] },
+    { component: "L", id: "2L", meetings: [meeting] },
+    { component: "Lb", id: "1Lb", meetings: [{ ...meeting, day: "M" }] },
+  ],
+};
+test("preview, selection, conflicts, reload and isolated shared preview", async () => {
+  const client = new QueryClient();
+  const term = "spring-2027";
+  client.setQueryData(["catalog", term], [course, { ...course, id: "TEST", code: "TEST" }]);
+  client.setQueryData(["rules", term, "ANT110"], []);
+
+  const mount = (shared?: Plan) =>
+    render(
+      <QueryClientProvider client={client}>
+        <Planner shared={shared} />
+      </QueryClientProvider>,
+    );
+  const view = mount();
+  expect(view.container.querySelector(".week")?.firstElementChild?.className).toBe("gridweek");
+  expect(view.getByText("Spring 2027")).toBeTruthy();
+  expect(view.queryByRole("combobox", { name: "Term" })).toBeNull();
+  expect(view.getByRole("combobox", { name: "Plan" }).textContent).toContain("My schedule");
+  const sidebarToggle = view.getByRole("button", { name: "Toggle Sidebar" });
+  fireEvent.click(sidebarToggle);
+  expect(view.container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state")).toBe(
+    "collapsed",
+  );
+  fireEvent.click(sidebarToggle);
+  fireEvent.click(view.getByRole("button", { name: "Plan actions" }));
+  fireEvent.click(await view.findByText("Rename"));
+  fireEvent.change(await view.findByLabelText("Plan name"), { target: { value: "Autumn" } });
+  fireEvent.click(view.getByText("Save"));
+  await waitFor(() => expect(view.queryByLabelText("Plan name")).toBeNull());
+  async function add(code: string) {
+    fireEvent.input(view.getByRole("combobox", { name: "Search courses" }), {
+      target: { value: code },
+    });
+    await view.findByText(code);
+    fireEvent.keyDown(view.getByRole("combobox", { name: "Search courses" }), { key: "ArrowDown" });
+    fireEvent.keyDown(view.getByRole("combobox", { name: "Search courses" }), { key: "Enter" });
+    await view.findByRole("group", { name: code + " sections" });
+  }
+  fireEvent.input(view.getByRole("combobox", { name: "Search courses" }), {
+    target: { value: "Ada" },
+  });
+  expect(await view.findAllByText("1L / Ada")).toHaveLength(2);
+  fireEvent.keyDown(view.getByRole("combobox", { name: "Search courses" }), { key: "Escape" });
+  await waitFor(() => expect(view.queryByText("1L / Ada")).toBeNull());
+  fireEvent.input(view.getByRole("combobox", { name: "Search courses" }), {
+    target: { value: "Ada" },
+  });
+  fireEvent.click(view.getAllByText("1L / Ada")[0]);
+  await waitFor(() => expect(document.activeElement?.id).toBe("ANT110/1L"));
+  const button = view.getByText("1L", { selector: "strong" });
+  expect(view.getByRole("group", { name: "ANT 110 sections" }).contains(button)).toBe(true);
+  const raw = localStorage.getItem("sabaq");
+  fireEvent.focus(button);
+  expect(view.container.querySelector(".offscreen")).toBeNull();
+  expect(view.container.querySelectorAll(".week .preview")).toHaveLength(2);
+  expect(view.container.querySelector(".week .preview")?.textContent).toContain("Ada");
+  expect(localStorage.getItem("sabaq")).toBe(raw);
+  fireEvent.click(button);
+  expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
+  expect(view.queryByText("Free")).toBeNull();
+  expect(view.container.querySelectorAll(".weekday")).toHaveLength(6);
+  const lab = view.getByRole("button", { name: "1Lb" });
+  const second = view.getByRole("button", { name: "2L" });
+  fireEvent.click(lab);
+  fireEvent.click(second);
+  expect(button.closest("button")?.getAttribute("aria-pressed")).toBe("false");
+  expect(lab.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(lab);
+  fireEvent.click(button);
+  expect(second.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(view.getByText("Edit backups"));
+  fireEvent.click(second);
+  expect(second.getAttribute("aria-description")).toContain("Backup");
+  expect(view.container.querySelector("aside .meeting-details")).toBeNull();
+  expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
+  fireEvent.click(view.getByText("Done editing"));
+  fireEvent.click(view.getByRole("button", { name: "Remove ANT 110" }));
+  fireEvent.click(view.getByText("Undo"));
+  expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
+  const redo = view.getByRole("button", { name: "Redo" });
+  fireEvent.click(redo);
+  expect(view.container.querySelectorAll(".week .event")).toHaveLength(0);
+  expect(redo.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(view.getByText("Undo"));
+  expect(redo.hasAttribute("disabled")).toBe(false);
+  await add("TEST");
+  expect(redo.hasAttribute("disabled")).toBe(true);
+  expect(view.getByRole("button", { name: "1L" }).getAttribute("aria-description")).toContain(
+    "Conflicts with ANT 110",
+  );
+  fireEvent.click(view.getByText("1L", { selector: "strong" }));
+  expect(view.container.querySelectorAll(".week .clash")).toHaveLength(4);
+  expect(view.container.querySelector(".week .clash")?.getAttribute("aria-description")).toContain(
+    "Conflict with TEST 1L, Tuesday 09:00 to 10:00",
+  );
+  const selected = view.getByRole("button", { name: "1L", pressed: true });
+  expect(selected.querySelector("strong")?.textContent).toBe("1L");
+  fireEvent.click(selected);
+  expect(view.container.querySelectorAll(".week .clash")).toHaveLength(0);
+  view.unmount();
+  const saved = localStorage.getItem("sabaq");
+  const reload = mount();
+  expect(reload.getByText("Autumn")).toBeTruthy();
+  fireEvent.click(reload.getByText("ANT 110"));
+  expect(reload.getByRole("button", { name: "2L" }).getAttribute("aria-description")).toContain(
+    "Backup",
+  );
+  fireEvent.click(reload.getByText("Course details"));
+  const sections = await reload.findByLabelText("All sections");
+  expect(reload.queryByText(/Enrollment as of|2027-01-11 to 2027-04-22/)).toBeNull();
+  expect(within(sections).getByText("Lectures")).toBeTruthy();
+  expect(within(sections).getByText("Labs")).toBeTruthy();
+  const rows = within(sections).getAllByRole("rowheader", { hidden: true });
+  expect(rows).toHaveLength(3);
+  expect(sections.textContent).toContain("Tue, Thu");
+  expect(reload.queryByText(/Backups:|Selected sections|Other sections/)).toBeNull();
+  expect(rows.map((row) => row.textContent)).toEqual(["1L", "2L", "1Lb"]);
+  const sectionsTab = reload.getByText("Sections", { selector: '[role="tab"]' });
+  const rulesTab = reload.getByText("Registration rules", { selector: '[role="tab"]' });
+  expect(sectionsTab.getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(rulesTab);
+  expect(await reload.findByText(/Unresolved reference/)).toBeTruthy();
+  fireEvent.click(sectionsTab);
+  expect(sectionsTab.getAttribute("aria-selected")).toBe("true");
+  reload.unmount();
+  const preview = mount({ term, courses: [{ id: "ANT110", sections: ["1L"] }] });
+  await waitFor(() => expect(preview.container.querySelectorAll(".week .event")).toHaveLength(2));
+  expect(localStorage.getItem("sabaq")).toBe(saved);
+});
+
+test("search reveals later courses by scrolling and by keyboard after changing queries", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const term = "spring-2027";
+  client.setQueryData(
+    ["catalog", term],
+    Array.from({ length: 15 }, (_, index) => ({
+      ...course,
+      id: "TEST" + index,
+      code: "TEST " + index,
+    })),
+  );
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Planner />
+    </QueryClientProvider>,
+  );
+  const input = view.getByRole("combobox", { name: "Search courses" });
+  const search = (value: string) => fireEvent.input(input, { target: { value } });
+  search("TEST");
+  const list = await view.findByRole("listbox", { hidden: true });
+  expect(view.queryByText("TEST 14")).toBeNull();
+  fireEvent.scroll(list);
+  expect(await view.findByText("TEST 14")).toBeTruthy();
+  search("TEST 0");
+  search("TEST");
+  await waitFor(() => expect(view.queryByText("TEST 14")).toBeNull());
+  for (let i = 0; i < 13; i++) {
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+  }
+  expect(await view.findByText("TEST 14")).toBeTruthy();
+});

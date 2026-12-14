@@ -9,6 +9,7 @@ export default defineConfig({
   fmt: {
     ignorePatterns: [
       "**/routeTree.gen.ts",
+      "**/cn-tables.ts",
       "**/worker-configuration.d.ts",
       ".agents/**",
       ".claude/**",
@@ -22,6 +23,7 @@ export default defineConfig({
     ignorePatterns: [
       ...(cloudflare.ignorePatterns ?? []),
       "**/routeTree.gen.ts",
+      "**/cn-tables.ts",
       "**/worker-configuration.d.ts",
       ".agents/**",
       ".claude/**",

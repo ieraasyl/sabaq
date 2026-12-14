@@ -1,17 +1,7 @@
-import { first, days } from "@sabaq/shared";
+import { first } from "@sabaq/shared";
 import type { Slot } from "@sabaq/shared";
-export const clock = (n: number) =>
-  String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
-export const weekdays = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
-export const dayName = (m: Slot | { day: string }) => weekdays[days.indexOf(m.day)] || "No day";
+import { clock, dayName, roomLabel } from "@/lib/format";
+
 const escapeText = (s: string) =>
   s
     .replaceAll("\\", String.raw`\\`)
@@ -59,13 +49,25 @@ export function calendar(term: string, items: Array<Slot>) {
       "DTEND;TZID=Asia/Almaty:" + local(m.b!),
       `RRULE:FREQ=WEEKLY;BYDAY=${dayName(m).slice(0, 2).toUpperCase()};COUNT=${count}`,
       "SUMMARY:" + escapeText("sabaq " + m.label),
-      "LOCATION:" + escapeText(m.room),
+      "LOCATION:" + escapeText(roomLabel(m.room)),
       "END:VEVENT",
     );
   }
   return [...lines, "END:VCALENDAR", ""].map(fold).join("\r\n");
 }
-export function download(href: string, name: string) {
+export function exportIcs(term: string, selected: Array<Slot>, name: string) {
+  download(
+    "data:text/calendar;charset=utf-8," + encodeURIComponent(calendar(term, selected)),
+    name + ".ics",
+  );
+}
+
+export async function exportPng(element: HTMLElement, name: string) {
+  const { toPng } = await import("html-to-image");
+  download(await toPng(element, { pixelRatio: 2, backgroundColor: "white" }), name + ".png");
+}
+
+function download(href: string, name: string) {
   const a = document.createElement("a");
   a.href = href;
   a.download = "sabaq-" + name;

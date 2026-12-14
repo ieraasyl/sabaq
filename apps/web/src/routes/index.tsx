@@ -1,3 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import App from "../App";
-export const Route = createFileRoute("/")({ component: () => <App /> });
+import { catalogQuery } from "@/lib/queries";
+import { Planner } from "@/components/planner";
+import { restore, initial } from "@/lib/storage";
+export const Route = createFileRoute("/")({
+  loader: ({ context }) => {
+    const { plans, active } = restore() ?? initial;
+    void context.queryClient.prefetchQuery(catalogQuery(plans[active].term));
+  },
+  component: () => <Planner />,
+});
