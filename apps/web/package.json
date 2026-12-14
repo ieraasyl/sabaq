@@ -29,6 +29,7 @@
   "devDependencies": {
     "@tanstack/router-plugin": "latest",
     "@testing-library/react": "latest",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "latest",
     "@types/react-dom": "latest",

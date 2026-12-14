@@ -53,14 +53,15 @@ function CalendarEvent({
       })}
       aria-description={conflict || undefined}
       onClick={() => open?.(m)}
-      style={{
-        top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
-        height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
-        left: (100 * lane) / count + "%",
-        width: 100 / count + "%",
-        background: "hsl(" + m.color + " 75% 94%)",
-        color: "hsl(" + m.color + " 65% 25%)",
-      }}
+      style={
+        {
+          top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
+          height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
+          left: (100 * lane) / count + "%",
+          width: 100 / count + "%",
+          "--course-hue": m.color,
+        } as React.CSSProperties
+      }
     >
       <b className="block truncate">
         {conflict ? "! " : ""}

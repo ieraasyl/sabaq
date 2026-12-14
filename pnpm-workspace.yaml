@@ -5,6 +5,7 @@ packages:
 catalogMode: prefer
 
 catalog:
+  "@testing-library/user-event": 14.6.15
   "@types/node": ^26.6.5
   browserslist-to-esbuild: ^2.1.1
   typescript: 7.0.2

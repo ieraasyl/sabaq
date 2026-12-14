@@ -51,7 +51,11 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+.paper {
+  color-scheme: light;
+  --course-fill: 75% 94%;
+  --course-text: 65% 25%;
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -81,15 +85,18 @@
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
+html.dark {
+  color-scheme: dark;
+  --course-fill: 45% 18%;
+  --course-text: 75% 82%;
+  --background: oklch(0.168 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
@@ -115,8 +122,8 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
@@ -149,6 +156,11 @@
   html {
     @apply font-sans;
   }
+}
+
+.header-tools :focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
 
 /* The week uses a shared time scale for every column and every preview. */
@@ -202,6 +214,8 @@
   );
 }
 .event {
+  background-color: hsl(var(--course-hue) var(--course-fill));
+  color: hsl(var(--course-hue) var(--course-text));
   position: absolute;
   display: block;
   overflow: hidden;
@@ -227,6 +241,7 @@
   pointer-events: none;
 }
 .paper {
+  color: var(--foreground);
   --hour: 120px;
   --day-heading: 46px;
 }

@@ -1,3 +1,4 @@
+import { ThemeSwitcher } from "./theme-switcher";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   Select,
@@ -185,10 +186,31 @@ export function PlannerHeader({
         </>
       )}
       <span className="grow" />
+      <div className="header-tools flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="GitHub"
+          aria-label="GitHub"
+          render={<a href="https://github.com/ieraasyl/sabaq" target="_blank" rel="noreferrer" />}
+        >
+          <span aria-hidden="true" className="size-4 bg-current mask-[url(/github.svg)]" />
+        </Button>
+        <ThemeSwitcher />
+      </div>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-          <Download />
-          Export
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="outline"
+              size="sm"
+              title="Export"
+              className="@max-md:size-8 @max-md:p-0"
+            />
+          }
+        >
+          <Download data-icon="inline-start" />
+          <span className="@max-md:sr-only">Export</span>
           <ChevronDown className="@max-md:hidden" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
