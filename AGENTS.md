@@ -1,35 +1,37 @@
-<!--VITE PLUS START-->
+# sabaq
 
-# Using Vite+, the Unified Toolchain for the Web
+See [README.md](README.md) for local setup. Run commands from the repository root unless specified otherwise.
 
-This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
+## Workflow
 
-Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+- Use `vp` and `vpx`. Check package scripts and Vite tasks before choosing a command. `vp run dev` starts Vite on port 5173 and proxies `/api` to Wrangler on port 8787. `vp dev` starts Vite alone.
+- Run `vp install` after pulling. If migrations changed, rerun `vp run migrate`. Use `vp env doctor` for toolchain problems.
+- Run `vp run ready` before committing. Inspect the generated diff after the build. For catalog changes, also run the [catalog checks](data/README.md#verify-changes).
+- To preview the production build with local D1, stop the dev servers and run `vp run preview`. Open [localhost:8787](http://localhost:8787). Restart the preview after frontend changes.
+- Use one-line Conventional Commits. Keep changes focused and review the staged diff.
+- Never print or commit secrets. Keep migrations and imports local unless a production rollout is requested.
 
-## Built-in Commands vs Scripts
+## Code boundaries
 
-`vp <name>` runs a built-in command. `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so `vp dev` and `vp run dev` may do different things. Check `package.json` and `vite.config.ts` first, and run `vp run <name>` when the project defines a script or task with that name.
+- `packages/shared` owns plan validation, section selection, conflict detection and calendar layout. Keep the workflow and the API on the same [registrar schedule](packages/shared/schedule.ts).
+- [apps/api/index.ts](apps/api/index.ts) exports the Hono RPC type consumed by [the web client](apps/web/src/lib/api.ts). Return errors as `{ code, message }` and branch on `code`. Keep Worker bindings in [bindings.d.ts](apps/api/bindings.d.ts).
+- Keep plan names and backups in browser storage. Share links grant read access to frozen selections against the current term catalog for 90 days. Check expiry on every read. The daily Worker trigger removes expired shares.
+- Keep the three registrar reports and their manifest together under `data/TERM`, outside public assets. Preserve course and section IDs across imports. Keep unavailable selections in local plans.
+- Use TanStack file routes in `apps/web/src/routes`. Target Baseline Newly Available. Keep the absolute `/og.png` URL in [index.html](apps/web/index.html) aligned with the production hostname.
+- Import tests from `vite-plus/test`. Use `exports.default.fetch()` from `cloudflare:workers` for Worker requests.
 
-## Running Scripts
+## Regeneration
 
-Run TypeScript and JavaScript files with `vpx <file>`, for example `vpx ./scripts/seed.ts --dry-run`. It handles enums, decorators, JSX, and tsconfig `paths`, so do not add `tsx` or `ts-node` to run scripts. `vpx --watch <file>` reruns the file when a file it uses changes, in place of `tsx watch`. `vp node <file>` runs plain Node.js.
+Edit the sources and commit the resulting generated files.
 
-## Tool Versions
+| Source change                            | Command                                                                                                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker configuration                     | `vp run types`                                                                                                                                              |
+| Drizzle schema                           | From `apps/api`, run `vpx drizzle-kit generate --dialect sqlite --schema schema.ts --out drizzle`. Review the SQL, then run `vp run migrate` from the root. |
+| Routes, Tailwind classes or theme tokens | `vp run --filter @sabaq/web build` regenerates `routeTree.gen.ts` and `cn-tables.ts`                                                                        |
 
-Run `vp toolchain` to show versions and relationships in the active Vite+
-release. Add a tool name to select part of the graph. For example, run
-`vp toolchain vite`. Use `--global` to ignore the local `vite-plus` package. Use
-`vp why <package>` to show the package-manager dependency graph.
+## Deployments
 
-## Review Checklist
-
-- [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `vp check` and `vp test` to format, lint, type check and test changes.
-- [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
-- [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
-
-<!--VITE PLUS END-->
-
-## sabaq
-
-Work from the root. Follow README.md for local D1 and Python setup. Keep the three source files and manifest together outside public assets. Run vp run ready and, with vp run dev running, .venv/bin/python scripts/test_catalog.py for catalog changes. Keep selection and conflict rules in packages/shared. Regenerate Worker and route declarations after changes. Keep production writes in explicit release tasks.
+- [Pushes and pull requests](.github/workflows/release.yml) run checks. Successful pushes to `main` migrate production D1 and deploy [sabaq](https://sabaq.ieraasyl.workers.dev) using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Only `apps/web/dist` is served as static assets.
+- For a manual release, authenticate Wrangler to the same personal Cloudflare account with Workers Scripts and D1 edit permissions. Run `vp run ready`, review migration SQL, then run `vp run migrate:prod` and `vp run deploy`.
+- App deployments leave the active catalog in place. Follow the [catalog guide](data/README.md) for first-time setup, updates and rollback. After deployment, check [the terms endpoint](https://sabaq.ieraasyl.workers.dev/api/terms) and open a new share URL directly.
