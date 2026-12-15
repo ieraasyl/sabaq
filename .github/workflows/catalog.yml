@@ -1,7 +1,5 @@
 name: Sync registrar catalog
 on:
-  schedule:
-    - cron: "37 * * * *"
   workflow_dispatch:
     inputs:
       approval:
@@ -29,25 +27,21 @@ jobs:
           version: 1.10.0
           node-version-file: .node-version
           run-install: false
-      - name: Check the registrar schedule
+      - name: Read the registrar term
         run: vpx ./scripts/sync-schedule.ts >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        if: env.SYNC_DUE == 'true'
         with:
           version: "0.13.15"
           enable-cache: true
           cache-dependency-glob: apps/catalog/uv.lock
       - name: Install sync dependencies
-        if: env.SYNC_DUE == 'true'
         run: |
           vp install --frozen-lockfile
           uv sync --project apps/catalog --locked
       - name: Download and reconcile all three reports
-        if: env.SYNC_DUE == 'true'
         run: vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"
       - name: Compare with active D1 and release routine updates
         id: release
-        if: env.SYNC_DUE == 'true'
         env:
           REVIEW_KEY: ${{ inputs.approval }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

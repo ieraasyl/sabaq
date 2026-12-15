@@ -19,7 +19,8 @@
       "migrations_dir": "drizzle",
     },
   ],
-  "triggers": { "crons": ["12 2 * * *"] },
+  "secrets": { "required": ["CATALOG_DISPATCH_TOKEN"] },
+  "triggers": { "crons": ["12 2 * * *", "37 * * * *"] },
   "ratelimits": [
     { "name": "SHARES", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } },
   ],

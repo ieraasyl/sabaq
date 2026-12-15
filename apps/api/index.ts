@@ -1,3 +1,4 @@
+import { dispatchCatalog } from "./dispatch";
 import { share } from "./share";
 import type { Bindings } from "./bindings";
 import { Hono } from "hono";
@@ -110,7 +111,11 @@ export default {
     }
     return app.fetch(request, env, ctx);
   },
-  async scheduled(_: ScheduledController, env: Bindings) {
-    await env.DB.prepare("DELETE FROM plans WHERE expires<=?").bind(Date.now()).run();
+  async scheduled(event: ScheduledController, env: Bindings) {
+    if (event.cron === "12 2 * * *") {
+      await env.DB.prepare("DELETE FROM plans WHERE expires<=?").bind(Date.now()).run();
+    } else if (event.cron === "37 * * * *") {
+      await dispatchCatalog(event.scheduledTime, env.CATALOG_DISPATCH_TOKEN);
+    }
   },
 };

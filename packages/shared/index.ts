@@ -190,4 +190,4 @@ export function conflictsFor(c: Course, s: Section, selected: Array<Slot>) {
     (m) => !(m.course === c.id && replaced.has(m.section)) && s.meetings.some((x) => overlap(x, m)),
   );
 }
-export { verificationDelayed } from "./schedule.ts";
+export { scheduled, verificationDelayed } from "./schedule.ts";

@@ -25,7 +25,13 @@ The checked-in snapshot has 430 offerings and 1,607 meetings, including 52 onlin
 
 ## Automatic checks
 
-The [catalog workflow](../.github/workflows/catalog.yml) checks the schedule at minute 37 each hour before installing dependencies or contacting NU. Times are in Almaty time (UTC+5).
+The [Worker](../apps/api/wrangler.jsonc) checks the [registrar schedule](../packages/shared/schedule.ts) at minute 37 each hour and dispatches the [catalog workflow](../.github/workflows/catalog.yml) on main only when due. Manual runs bypass the schedule.
+
+Before deploying, create a fine-grained GitHub token limited to `ieraasyl/sabaq` with Actions read and write access. From `apps/api`, run `vpx wrangler secret put CATALOG_DISPATCH_TOKEN` and enter it at the prompt. Rotate it before expiry using the same command. Local development and tests need no live token.
+
+Check Cloudflare cron events for dispatch failures and GitHub Actions for sync results. A successful dispatch only means GitHub accepted the request. A lost response can cause a second run on retry. Workflow concurrency serializes runs.
+
+Times are in Almaty time (UTC+5).
 
 | Spring 2027 period                          | Registrar checks              |
 | ------------------------------------------- | ----------------------------- |

@@ -1,4 +1,4 @@
-// Almaty is UTC+5 throughout this term. Keep the cron minute in catalog.yml aligned.
+// Almaty is UTC+5 throughout this term. Keep the cron minute in apps/api/wrangler.jsonc aligned.
 export const schedule = {
   term: "spring-2027",
   registrarId: 826,
