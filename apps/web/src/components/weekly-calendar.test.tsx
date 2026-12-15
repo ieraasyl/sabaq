@@ -13,7 +13,15 @@ test("the grid keeps term hours before and after selection", () => {
     <Week
       bounds={bounds}
       items={[
-        { ...meeting, course: "ANT110", section: "1L", label: "ANT 110", preview: false, color: 0 },
+        {
+          ...meeting,
+          code: "ANT 110",
+          course: "ANT110",
+          section: "1L",
+          label: "ANT 110",
+          preview: false,
+          color: 0,
+        },
       ]}
     />,
   );
@@ -22,11 +30,20 @@ test("the grid keeps term hours before and after selection", () => {
 });
 
 test("selecting a preview preserves enrollment and meeting details", () => {
-  const slot = { ...meeting, course: "ANT110", section: "1L", label: "ANT 110 1L", color: 0 };
+  const slot = {
+    ...meeting,
+    code: "ANT 110",
+    course: "ANT110",
+    section: "1L",
+    label: "ANT 110 1L",
+    color: 0,
+  };
   const view = render(<Week items={[{ ...slot, preview: true }]} />);
   const lines = () =>
     Array.from(view.container.querySelectorAll(".event > *"), (el) => el.textContent);
   const preview = lines();
+  const event = view.container.querySelector<HTMLElement>(".event")!;
+  expect(event.style.getPropertyValue("--event-fill")).toBe("light-dark(#7986cb, #828bc2)");
   expect(view.getByText(slot.label)).toBeTruthy();
   expect(view.getByText("0/40")).toBeTruthy();
   expect(preview.slice(1)).toEqual(["Ada", "09:00 to 10:00 / Hall, A"]);
@@ -38,6 +55,7 @@ test("selecting a preview preserves enrollment and meeting details", () => {
 test("previewing an earlier meeting keeps the selected event mounted", () => {
   const slot = {
     ...meeting,
+    code: "ANT 110",
     course: "ANT110",
     section: "1L",
     label: "ANT 110 1L",
@@ -56,6 +74,7 @@ test("crop rounds outwards, preserves days and expands only during previews", ()
     ...meeting,
     a: 615,
     b: 725,
+    code: "ANT 110",
     course: "ANT110",
     section: "1L",
     label: "ANT 110",

@@ -9,4 +9,5 @@ export const meeting = {
   capacity: 40,
   enrolled: 0,
   online: false,
+  title: "Introduction to Anthropology",
 };

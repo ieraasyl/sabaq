@@ -86,28 +86,33 @@ export type Slot = Meeting & {
   course: string;
   section: string;
   preview: boolean;
+  code: string;
+  title: string;
   color: number;
 };
 export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
   const result: Array<Slot> = [];
   const used: Array<number> = [];
   for (const item of plan.courses) {
-    const color = courseHue(item.id, used);
+    const color = courseColor(item.id, used);
     used.push(color);
-    if (used.length === palette.length) {
+    if (used.length === eventColors.length) {
       used.shift();
     }
     const c = catalog.find((x) => x.id === item.id);
     if (!c) {
       continue;
     }
+    const code = c.code.split("/")[0].trim();
     for (const s of c.sections) {
       const selected = item.sections.includes(s.id);
       if (selected || preview === c.id + "/" + s.id) {
         for (const m of s.meetings) {
           result.push({
             ...m,
-            label: c.code.split("/")[0] + " " + s.id,
+            code,
+            title: c.title,
+            label: code + " " + s.id,
             course: c.id,
             section: s.id,
             component: s.component,
@@ -120,19 +125,49 @@ export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
   }
   return result;
 }
-// Keep reds free for conflicts. Allocate in plan order so appending a course
-// or previewing a section leaves existing colors alone.
-const palette = [58, 88, 118, 148, 178, 208, 238, 268, 298, 328];
-function courseHue(id: string, used: Array<number>) {
-  const start = id.split("").reduce((h, ch) => (h * 137 + ch.charCodeAt(0)) % palette.length, 0);
-  let best = palette[start];
+// Google Calendar week view, Modern light theme and dark theme. Tomato is reserved for conflicts.
+export const eventColors = [
+  { name: "Lavender", light: "#7986cb", dark: "#828bc2" },
+  { name: "Sage", light: "#33b679", dark: "#55b080" },
+  { name: "Grape", light: "#8e24aa", dark: "#a75aba" },
+  { name: "Flamingo", light: "#e67c73", dark: "#d6837a" },
+  { name: "Banana", light: "#f6bf26", dark: "#e7ba51" },
+  { name: "Tangerine", light: "#f4511e", dark: "#e3683e" },
+  { name: "Peacock", light: "#039be5", dark: "#4b99d2" },
+  { name: "Blueberry", light: "#3f51b5", dark: "#6e72c3" },
+  { name: "Basil", light: "#0b8043", dark: "#489160" },
+] as const;
+
+// Select the higher-contrast foreground using WCAG relative luminance.
+export function eventText(fill: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const value = Number.parseInt(fill.slice(i, i + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? "#000" : "#fff";
+}
+
+const rgb = eventColors.map(({ light }) =>
+  [1, 3, 5].map((i) => Number.parseInt(light.slice(i, i + 2), 16)),
+);
+
+// Allocate in plan order so appending or previewing leaves existing colors alone.
+function courseColor(id: string, used: Array<number>) {
+  const start = id
+    .split("")
+    .reduce((h, ch) => (h * 137 + ch.charCodeAt(0)) % eventColors.length, 0);
+  let best = start;
   let widest = -1;
-  for (let i = 0; i < palette.length; i++) {
-    const candidate = palette[(start + i) % palette.length];
-    const gap = used.reduce((nearest, hue) => {
-      const distance = Math.abs(candidate - hue);
-      return Math.min(nearest, distance, 360 - distance);
-    }, 180);
+  for (let i = 0; i < eventColors.length; i++) {
+    const candidate = (start + i) % eventColors.length;
+    const gap = used.reduce((nearest, color) => {
+      const distance = rgb[candidate].reduce(
+        (sum, value, j) => sum + (value - rgb[color][j]) ** 2,
+        0,
+      );
+      return Math.min(nearest, distance);
+    }, Infinity);
     if (gap > widest) {
       best = candidate;
       widest = gap;
@@ -190,4 +225,4 @@ export function conflictsFor(c: Course, s: Section, selected: Array<Slot>) {
     (m) => !(m.course === c.id && replaced.has(m.section)) && s.meetings.some((x) => overlap(x, m)),
   );
 }
-export { scheduled, verificationDelayed } from "./schedule.ts";
+export { noClasses, scheduled, verificationDelayed } from "./schedule.ts";

@@ -1,22 +1,8 @@
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import wasm from "@resvg/resvg-wasm/index_bg.wasm";
 import font from "@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf";
-import { croppedHours, days, layout, slots } from "@sabaq/shared";
+import { eventText, eventColors, croppedHours, days, layout, slots } from "@sabaq/shared";
 import type { Course, Plan } from "@sabaq/shared";
-
-// Resvg needs sRGB equivalents of the light theme course fills and text in index.css.
-const colors = new Map<number, [string, string]>([
-  [58, ["#ffe0c4", "#572a00"]],
-  [88, ["#f7e7bf", "#4a3400"]],
-  [118, ["#e4eec4", "#343d00"]],
-  [148, ["#d0f3d4", "#10431d"]],
-  [178, ["#c1f5e8", "#004538"]],
-  [208, ["#bef3fb", "#00434f"]],
-  [238, ["#98daff", "#003d5e"]],
-  [268, ["#d8e7ff", "#253564"]],
-  [298, ["#ece1ff", "#3e2c5e"]],
-  [328, ["#fddcfb", "#4f264e"]],
-]);
 
 let ready: Promise<void> | undefined;
 const clock = (minutes: number) =>
@@ -83,7 +69,8 @@ export function scheduleSvg(plan: Plan, catalog: Array<Course>) {
       const x = left + (lane * width) / count + 3;
       const top = y(m.a!) + 1;
       const h = Math.max(2, y(m.b!) - top - 1);
-      const [fill, ink] = colors.get(m.color) ?? ["#ededed", "#141414"];
+      const { light: fill } = eventColors[m.color];
+      const ink = eventText(fill);
       const code = m.label.trim();
       const size = Math.min(18, Math.floor((w - 16) / (code.length * 0.75)), Math.floor(h * 0.72));
       svg += `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="5" fill="${fill}"/>`;

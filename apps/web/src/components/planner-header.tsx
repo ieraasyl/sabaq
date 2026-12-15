@@ -12,6 +12,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
+  DropdownMenuGroup,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -205,14 +206,16 @@ export function PlannerHeader({
           <ChevronDown className="@max-md:hidden" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={png}>
-            <Image />
-            Image (.png)
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={ics}>
-            <CalendarDays />
-            Calendar (.ics)
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onSelect={ics}>
+              <CalendarDays />
+              Google Calendar (.ics)
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={png}>
+              <Image />
+              Image (.png)
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       {!shared && <ShareDialog plan={plan} tell={tell} />}

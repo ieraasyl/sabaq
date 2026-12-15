@@ -1,5 +1,13 @@
 import { test, expect } from "vite-plus/test";
-import { choose, slots, overlap, search, instructorMatches, conflictsFor } from "./index.ts";
+import {
+  eventColors,
+  choose,
+  slots,
+  overlap,
+  search,
+  instructorMatches,
+  conflictsFor,
+} from "./index.ts";
 const meeting = {
   day: "T",
   start: "2027-01-11",
@@ -70,7 +78,7 @@ test("find instructors across sections and exclude the section being replaced", 
 });
 
 test("course colors stay distinct across a palette and stable during previews", () => {
-  const catalog = Array.from({ length: 11 }, (_, i) => ({
+  const catalog = Array.from({ length: eventColors.length + 1 }, (_, i) => ({
     id: String(i),
     code: String(i),
     title: "",
@@ -81,9 +89,11 @@ test("course colors stay distinct across a palette and stable during previews", 
   const courses = catalog.map(({ id }) => ({ id, sections: ["L"] }));
   const plan = { term: "spring", courses };
   const colors = slots(plan, catalog).map((m) => m.color);
-  expect(new Set(colors.slice(0, 10)).size).toBe(10);
-  expect(colors[10]).toBe(colors[0]);
-  expect(Math.abs(colors[0] - colors[1])).toBe(180);
+  const names = colors.map((color) => eventColors[color].name);
+  expect(new Set(names.slice(0, -1)).size).toBe(9);
+  expect(colors.at(-1)).toBe(colors[0]);
+  expect(names).not.toContain("Tomato");
+  expect(names).not.toContain("Graphite");
   const preview = slots({ ...plan, courses: courses.slice(0, 5) }, catalog.toReversed(), "0/R");
   expect(preview.map((m) => m.color)).toEqual([colors[0], ...colors.slice(0, 5)]);
 });

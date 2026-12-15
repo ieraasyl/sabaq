@@ -1,5 +1,26 @@
-import { days } from "@sabaq/shared";
+import { days, eventColors, eventText } from "@sabaq/shared";
 import type { Slot, Meeting, Section } from "@sabaq/shared";
+export function eventFill(index: number) {
+  const { light, dark } = eventColors[index];
+  return `light-dark(${light}, ${dark})`;
+}
+const opposite = (ink: string) => (ink === "#000" ? "#fff" : "#000");
+export function eventStyle(m: Pick<Slot, "color" | "preview">) {
+  const { light, dark, name } = eventColors[m.color];
+  // Preview text must contrast with the composited fill, including over hour lines.
+  const lightText = m.preview ? "#000" : eventText(light);
+  const darkText = m.preview
+    ? ["Sage", "Flamingo", "Banana"].includes(name)
+      ? "#000"
+      : "#fff"
+    : eventText(dark);
+  return {
+    "--event-fill": eventFill(m.color),
+    "--event-text": `light-dark(${lightText}, ${darkText})`,
+    "--event-hover": `light-dark(${opposite(lightText)}, ${opposite(darkText)})`,
+    "--preview-opacity": "74%",
+  };
+}
 export const clock = (n: number) =>
   String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
 export const weekdays = [
@@ -12,12 +33,15 @@ export const weekdays = [
   "Sunday",
 ];
 export const dayName = (m: Slot | { day: string }) => weekdays[days.indexOf(m.day)] || "No day";
-export function roomLabel(room: string) {
-  const [name] = room.split(/\s*-\s*cap:\s*/i);
+export function roomName(room: string) {
+  const [name] = room.trim().split(/\s*-\s*cap:\s*/i);
   if (/^online(?:\/distant)?$/i.test(name)) {
     return "Online";
   }
-  return name.trim() || "Room unknown";
+  return /^tba$/i.test(name) ? "" : name.trim();
+}
+export function roomLabel(room: string) {
+  return roomName(room) || "Room unknown";
 }
 export const dateRange = (m: Meeting) => (m.start || "?") + " to " + (m.end || "?");
 export const enrollment = (m: Meeting) => (m.enrolled ?? "?") + "/" + (m.capacity ?? "?");
@@ -25,8 +49,14 @@ export function commonLabel(meetings: Array<Meeting>, label: (meeting: Meeting) 
   const values = new Set(meetings.map(label));
   return values.size === 1 ? values.values().next().value : undefined;
 }
+export function instructorNames(faculty: string) {
+  return faculty
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name && !/^(tba\s*)+$/i.test(name));
+}
 export function instructorLabel(faculty: string) {
-  return !faculty.trim() || /^(tba\s*)+$/i.test(faculty) ? "Instructor unknown" : faculty;
+  return instructorNames(faculty).join(", ") || "Instructor unknown";
 }
 export function meetingTime(m: Meeting) {
   if (m.online) {

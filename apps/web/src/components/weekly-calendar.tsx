@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { croppedHours, days, layout, overlap } from "@sabaq/shared";
 import type { Slot, Meeting } from "@sabaq/shared";
 import {
+  eventStyle,
   clock,
   enrollment,
   dayName,
@@ -56,18 +57,15 @@ function CalendarEvent({
         state: m.preview ? "preview" : "selected",
         conflict: Boolean(conflict),
       })}
-      data-hue={m.color}
       aria-description={conflict || undefined}
       onClick={() => open?.(m)}
-      style={
-        {
-          top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
-          height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
-          left: (100 * lane) / count + "%",
-          width: 100 / count + "%",
-          "--course-hue": m.color,
-        } as React.CSSProperties
-      }
+      style={{
+        top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
+        height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
+        left: (100 * lane) / count + "%",
+        width: 100 / count + "%",
+        ...eventStyle(m),
+      }}
     >
       <span className="event-heading">
         <b className="truncate">

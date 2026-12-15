@@ -5,7 +5,17 @@ export const schedule = {
   peakStart: Date.parse("2026-12-15T00:00:00+05:00"),
   peakEnd: Date.parse("2026-12-25T00:00:00+05:00"),
   registrationClose: Date.parse("2027-01-22T17:30:00+05:00"),
+  // Breaks and holidays without classes, from the academic calendar.
+  breaks: [
+    ["2027-03-01", "2027-03-08"],
+    ["2027-03-15", "2027-03-15"],
+    ["2027-03-21", "2027-03-24"],
+  ],
 };
+
+export function noClasses(term: string, date: string) {
+  return term === schedule.term && schedule.breaks.some(([from, to]) => from <= date && date <= to);
+}
 
 const hour = 3_600_000;
 const minute = 60_000;

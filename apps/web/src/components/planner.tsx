@@ -8,7 +8,8 @@ import type { Plan } from "@sabaq/shared";
 import { Crop, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { catalogQuery } from "@/lib/queries";
-import { exportIcs, exportPng, eligible } from "@/lib/export";
+import { CalendarExport } from "./calendar-export";
+import { exportPng } from "@/lib/export";
 import { usePlans } from "@/hooks/use-plans";
 import { CourseSidebar } from "./course-sidebar";
 import { PlannerHeader } from "./planner-header";
@@ -72,24 +73,7 @@ export function Planner({ shared }: { shared?: Plan }) {
       setPrinting(false);
     }
   }
-  const omitted = selected.filter((m) => !eligible(m));
-  function ics() {
-    if (omitted.length) {
-      ask({
-        title: "Export calendar",
-        description:
-          "Missing dates or times. These meetings will be omitted: " +
-          [...new Set(omitted.map((m) => m.label))].join(", "),
-        confirm: "Export",
-        submit: exportCalendar,
-      });
-    } else {
-      exportCalendar();
-    }
-  }
-  function exportCalendar() {
-    exportIcs(term, selected, name);
-  }
+  const [exporting, setExporting] = useState(false);
   function focusSection(course: string, section: string) {
     expand(course);
     requestAnimationFrame(() => {
@@ -137,13 +121,26 @@ export function Planner({ shared }: { shared?: Plan }) {
       >
         {action && <PlanDialog action={action} close={() => ask(null)} />}
 
+        {exporting && (
+          <CalendarExport
+            term={term}
+            name={name}
+            selected={selected}
+            missing={chosen.flatMap(({ item, c }) =>
+              item.sections
+                .filter((id) => !c?.sections.some((s) => s.id === id && s.meetings.length))
+                .map((id) => (c?.code ?? item.id) + " " + id),
+            )}
+            close={() => setExporting(false)}
+          />
+        )}
         <PlannerHeader
           library={library}
           shared={!!shared}
           ask={ask}
           tell={tell}
           png={png}
-          ics={ics}
+          ics={() => setExporting(true)}
         />
         {!library.available && (
           <Alert variant="destructive">

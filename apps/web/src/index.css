@@ -54,9 +54,7 @@
 :root,
 .paper {
   color-scheme: light;
-  --blue-fill: 0.86 0.09;
-  --course-fill: 0.93 0.055;
-  --course-text: 0.34 0.085;
+  --course-conflict: #d50000;
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -95,9 +93,6 @@
 
 html.dark {
   color-scheme: dark;
-  --blue-fill: 0.38 0.1;
-  --course-fill: 0.3 0.065;
-  --course-text: 0.88 0.08;
   --background: oklch(0.168 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -238,13 +233,11 @@ html.dark {
     var(--border) calc(var(--hour) - 1px) var(--hour)
   );
 }
-.event[data-hue="238"] {
-  --course-fill: var(--blue-fill);
-}
 .event {
   container-type: size;
-  background-color: oklch(var(--course-fill) var(--course-hue));
-  color: oklch(var(--course-text) var(--course-hue));
+  --event-background: var(--event-fill);
+  background-color: var(--event-background);
+  color: var(--event-text);
   position: absolute;
   display: block;
   overflow: hidden;
@@ -283,7 +276,7 @@ html.dark {
 .preview {
   outline: 2px dashed currentColor;
   outline-offset: -3px;
-  opacity: 0.9;
+  background-color: color-mix(in srgb, var(--event-background) var(--preview-opacity), transparent);
 }
 .section-edge {
   @apply pointer-events-none absolute inset-y-0 z-20 flex w-12 items-center from-background from-60% to-transparent;
@@ -335,14 +328,12 @@ html.dark {
   outline-offset: -2px;
 }
 .week .event:hover {
-  background-color: color-mix(
-    in oklch,
-    oklch(var(--course-fill) var(--course-hue)),
-    currentColor 7%
-  );
+  --event-background: color-mix(in srgb, var(--event-fill), var(--event-hover) 14%);
 }
 .clash {
-  box-shadow: inset 0 0 0 2px var(--destructive);
+  box-shadow:
+    inset 0 0 0 2px var(--course-conflict),
+    inset 0 0 0 3px currentColor;
 }
 .offscreen {
   position: fixed;
