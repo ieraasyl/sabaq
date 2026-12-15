@@ -4,14 +4,16 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from shutil import rmtree
+from tempfile import TemporaryDirectory, mkdtemp
 from urllib.error import HTTPError
 
-from .importer import canonical, digest, extract, publish, query, quote, verify
+from .importer import ROOT, canonical, digest, extract, publish, query, quote, verify
 from .registrar import download
 
 
@@ -170,11 +172,29 @@ def release(root, term, remote, approval=""):
     publish(term, stamp, candidate, remote, checked, version)
 
 
+def sync_local():
+    output = subprocess.check_output(["vpx", "./scripts/sync-schedule.ts"], cwd=ROOT, text=True)
+    schedule = dict(line.split("=", 1) for line in output.splitlines())
+    term = schedule["TERM_SLUG"]
+    verify(term)
+    directory = Path(mkdtemp(prefix="sabaq-"))
+    snapshot = directory / "snapshot"
+    try:
+        snapshot.mkdir()
+        prepare(snapshot, term, int(schedule["REGISTRAR_ID"]))
+        release(snapshot, term, remote=False)
+    except Exception as error:
+        error.add_note(f"Local sync failed. Inspect the files in {directory}")
+        raise
+    rmtree(directory)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("term")
+    parser.add_argument("term", nargs="?")
     parser.add_argument("--term-id", type=int)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--local", action="store_true", help="Sync the scheduled term to local D1")
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--release", type=Path)
     parser.add_argument("--approval", default="")
@@ -182,6 +202,13 @@ def main():
     args = parser.parse_args()
     if args.production and not args.release:
         parser.error("--production requires --release")
+    if args.local:
+        if args.term or args.term_id is not None or args.approval:
+            parser.error("--local uses the shared schedule. Use --release for reviewed changes.")
+        sync_local()
+        return
+    if not args.term:
+        parser.error("term is required unless using --local")
     baseline_folder, _ = verify(args.term)
     if args.release:
         release(args.release, args.term, args.production, args.approval)

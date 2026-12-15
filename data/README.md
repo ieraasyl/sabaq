@@ -17,6 +17,8 @@ Run `vp run ready` for all checks and builds, or `vp run check:python` for Ruff,
 vp run test:catalog
 ```
 
+Run `vp run sync:local` to download fresh reports and update local D1. If a change requires review, inspect `snapshot/changes.json`, `snapshot/previous.json` and `snapshot/catalog.json` under the printed temporary directory. To accept the reviewed change within the one-hour publication window, use `vp run sync spring-2027 --release <directory>/snapshot --approval <review-key>`.
+
 Run `vp run sync spring-2027 --term-id 826` to compare fresh registrar reports with the checked-in snapshot without writing to D1.
 
 The Spring 2027 workbook reports corruption, so the importer opens it in tolerant mode. It expands combined weekdays, carries section details onto PDF continuation rows and compares complete meetings including duplicate counts. Each scheduled course must match one requirements record. Course IDs use the first normalized alias. Section IDs use the full section code.

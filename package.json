@@ -17,6 +17,7 @@
     "import": "uv run --project apps/catalog --locked python -m catalog.importer",
     "import:prod": "uv run --project apps/catalog --locked python -m catalog.importer --production",
     "sync": "uv run --project apps/catalog --locked python -m catalog.sync",
+    "sync:local": "uv run --project apps/catalog --locked python -m catalog.sync --local",
     "sync:prod": "uv run --project apps/catalog --locked python -m catalog.sync --production",
     "verify": "uv run --project apps/catalog --locked python -m catalog.importer --verify"
   },

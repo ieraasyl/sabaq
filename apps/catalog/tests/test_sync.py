@@ -210,3 +210,30 @@ def test_retries_complete_download(tmp_path, monkeypatch):
     assert prepare(tmp_path, "test", 826) == sample()
     assert download.call_count == 3
     assert sleep.call_count == 2
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_local_sync(monkeypatch, tmp_path, held):
+    directory = tmp_path / "sync"
+    directory.mkdir()
+    snapshot = directory / "snapshot"
+    monkeypatch.setattr("sys.argv", ["sync", "--local"])
+    monkeypatch.setattr(
+        sync.subprocess, "check_output", Mock(return_value="TERM_SLUG=test\nREGISTRAR_ID=42\n")
+    )
+    monkeypatch.setattr(sync, "mkdtemp", Mock(return_value=str(directory)))
+    monkeypatch.setattr(sync, "verify", Mock())
+    download = Mock()
+    publish_local = Mock(side_effect=RuntimeError("review") if held else None)
+    monkeypatch.setattr(sync, "prepare", download)
+    monkeypatch.setattr(sync, "release", publish_local)
+
+    if held:
+        with pytest.raises(RuntimeError, match="review"):
+            sync.main()
+        assert snapshot.is_dir()
+    else:
+        sync.main()
+        assert not directory.exists()
+    download.assert_called_once_with(snapshot, "test", 42)
+    publish_local.assert_called_once_with(snapshot, "test", remote=False)
