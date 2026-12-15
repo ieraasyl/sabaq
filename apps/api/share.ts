@@ -41,6 +41,7 @@ export async function share(request: Request, env: Bindings, ctx: ExecutionConte
       .transform(new Response(page.body, { headers }));
   }
   const key = new URL(path, url);
+  key.searchParams.set("style", "3");
   key.searchParams.set("catalog", row.version);
   const cache = caches.default;
   const cached = await cache.match(key.href);
