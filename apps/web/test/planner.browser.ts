@@ -7,6 +7,10 @@ import { meeting } from "../src/lib/meeting.fixture.ts";
 
 async function center(el: Locator) {
   await el.waitFor();
+  // A dropped card glides back into place, so measure it once it has landed.
+  await el.evaluate((node) =>
+    Promise.allSettled(node.getAnimations().map((animation) => animation.finished)),
+  );
   const box = await el.boundingBox();
   assert.ok(box);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
