@@ -159,6 +159,8 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   const preview = mount({ term, courses: [{ id: "ANT110", sections: ["1L"] }] });
   expect(preview.getByRole("button", { name: "Crop" }).getAttribute("aria-pressed")).toBe("true");
   await waitFor(() => expect(preview.container.querySelectorAll(".week .event")).toHaveLength(2));
+  expect(preview.queryByRole("button", { name: "Generate schedules" })).toBeNull();
+  expect(preview.queryByRole("button", { name: /Change section/ })).toBeNull();
   expect(localStorage.getItem("sabaq")).toBe(saved);
 });
 
@@ -226,4 +228,30 @@ test("current catalog shows timestamps without a registrar link", () => {
     "https://github.com/ieraasyl/sabaq",
   );
   expect(view.queryByText(/NU Registrar|Almaty time|Schedule verification delayed/)).toBeNull();
+});
+
+test("discard generation if a catalog refresh changes section details", async () => {
+  const term = "spring-2027";
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const key = ["catalog", term];
+  client.setQueryData(key, [course]);
+  client.setQueryData(["terms"], []);
+  const saved = JSON.stringify({
+    plans: [{ name: "Original", term, courses: [{ id: course.id, sections: ["1L"] }] }],
+    active: 0,
+  });
+  localStorage.setItem("sabaq", saved);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Planner />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(view.getByRole("button", { name: "Generate schedules" }));
+  await view.findByText("Back to plan");
+  client.setQueryData(key, [{ ...course, sections: course.sections.slice(1) }]);
+  await view.findByText(/catalog changed/i);
+  expect(view.queryByText("Back to plan")).toBeNull();
+  expect(localStorage.getItem("sabaq")).toBe(saved);
+  fireEvent.click(view.getByRole("button", { name: "Generate schedules" }));
+  expect(await view.findByText(/Remove unavailable/)).toBeTruthy();
 });

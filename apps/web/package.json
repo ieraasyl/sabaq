@@ -37,6 +37,7 @@
     "browserslist-to-esbuild": "catalog:",
     "ical.js": "latest",
     "jsdom": "latest",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

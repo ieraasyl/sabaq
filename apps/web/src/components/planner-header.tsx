@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   CalendarDays,
+  WandSparkles,
   Ellipsis,
   Undo2,
   Redo2,
@@ -43,6 +44,8 @@ export function PlannerHeader({
   tell,
   png,
   ics,
+  generate,
+  generateButton,
 }: {
   library: Plans;
   shared: boolean;
@@ -50,6 +53,8 @@ export function PlannerHeader({
   tell: (message: string) => void;
   png: () => Promise<void>;
   ics: () => void;
+  generate?: () => void;
+  generateButton: React.Ref<HTMLButtonElement>;
 }) {
   const { plans, active, plan, edit, create, remove, select, canUndo, canRedo, undo, redo } =
     library;
@@ -178,6 +183,19 @@ export function PlannerHeader({
         </>
       )}
       <span className="grow" />
+      {generate && (
+        <Button
+          size="sm"
+          variant="outline"
+          ref={generateButton}
+          onClick={generate}
+          title="Generate schedules"
+          className="@max-xl:size-8 @max-xl:p-0"
+        >
+          <WandSparkles />
+          <span className="@max-xl:sr-only">Generate schedules</span>
+        </Button>
+      )}
       <div className="header-tools flex items-center gap-1">
         <Button
           variant="ghost"

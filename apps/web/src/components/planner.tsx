@@ -1,10 +1,12 @@
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Alert, AlertDescription, AlertAction } from "@/components/ui/alert";
-import { useState, useRef, useMemo } from "react";
+import { lazy, Suspense, useEffect, useState, useRef, useMemo } from "react";
 import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { choose, slots } from "@sabaq/shared";
-import type { Plan } from "@sabaq/shared";
+import { choose, conflictsFor, slots } from "@sabaq/shared";
+import type { Course, Plan, Section } from "@sabaq/shared";
+import { Spinner } from "@/components/ui/spinner";
+import type { SectionRef } from "@sabaq/shared/scheduling";
 import { Crop, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { catalogQuery } from "@/lib/queries";
@@ -18,6 +20,8 @@ import { Sections } from "./section-toolbar";
 import { PlanDialog } from "./plan-dialog";
 import type { Action } from "./plan-dialog";
 import { Week, gridBounds } from "./weekly-calendar";
+const Generator = lazy(async () => ({ default: (await import("./generator")).Generator }));
+
 export function Planner({ shared }: { shared?: Plan }) {
   const [action, ask] = useState<Action | null>(null);
   const [notice, tell] = useState(""),
@@ -41,16 +45,25 @@ export function Planner({ shared }: { shared?: Plan }) {
   const [printing, setPrinting] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
 
+  const [session, setSession] = useState<{ catalog: Array<Course>; lock?: SectionRef } | null>(
+    null,
+  );
+  const [generated, setGenerated] = useState<Plan | null>(null);
+  const [repair, setRepair] = useState<SectionRef | null>(null);
   const library = usePlans(
     shared,
     () => {
+      setRepair(null);
       tell("");
       show("");
     },
     tell,
   );
   const { plan, active, edit } = library;
-  const { term, courses, name } = plan;
+  const { term, name } = plan;
+  const displayed = generated ?? plan;
+  const { courses } = displayed;
+  const readonly = !!shared || !!session;
   const catalog = useQuery(catalogQuery(term));
   const all = catalog.data ?? [];
   const bounds = useMemo(
@@ -58,7 +71,54 @@ export function Planner({ shared }: { shared?: Plan }) {
     [catalog.data],
   );
   const chosen = courses.map((item) => ({ item, c: all.find((c) => c.id === item.id) }));
-  const selected = slots(plan, all);
+  const selected = slots(displayed, all);
+  const missing = chosen.some(
+    ({ item, c }) => !c || item.sections.some((id) => !c.sections.some((s) => s.id === id)),
+  );
+  const generateButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (!session && !action && restoreFocus.current) {
+      restoreFocus.current = false;
+      generateButton.current?.focus();
+    }
+  }, [session, action]);
+
+  function generate(lock?: SectionRef) {
+    if (missing) {
+      tell("Remove unavailable courses or sections before generating schedules.");
+      return;
+    }
+    show("");
+    setRepair(null);
+    restoreFocus.current = true;
+    setSession({ catalog: all, lock });
+  }
+
+  function closeGenerator() {
+    setSession(null);
+    setGenerated(null);
+    show("");
+  }
+
+  if (session && session.catalog !== all) {
+    closeGenerator();
+    ask(null);
+    tell("The catalog changed. Generate schedules again to use the latest sections.");
+  }
+
+  function replace(course: Course, section: Section) {
+    if (readonly || courses.find((item) => item.id === course.id)?.sections.includes(section.id)) {
+      return;
+    }
+    const conflicts = conflictsFor(course, section, selected);
+    if (edit(choose(plan, course, section))) {
+      expand(course.id);
+      if (conflicts.length && !missing) {
+        setRepair({ courseId: course.id, sectionId: section.id });
+      }
+    }
+  }
 
   async function png() {
     if (printing) {
@@ -95,11 +155,11 @@ export function Planner({ shared }: { shared?: Plan }) {
         catalog={all}
         chosen={chosen}
         current={expanded}
-        readonly={!!shared}
+        readonly={readonly}
         loading={catalog.isPending}
         retry={() => void catalog.refetch()}
         open={(id, section) => {
-          if (id && !courses.some((x) => x.id === id)) {
+          if (!readonly && id && !courses.some((x) => x.id === id)) {
             edit({ courses: [...courses, { id, sections: [] }] });
           }
           show("");
@@ -134,14 +194,66 @@ export function Planner({ shared }: { shared?: Plan }) {
             close={() => setExporting(false)}
           />
         )}
-        <PlannerHeader
-          library={library}
-          shared={!!shared}
-          ask={ask}
-          tell={tell}
-          png={png}
-          ics={() => setExporting(true)}
-        />
+        {session ? (
+          <Suspense
+            fallback={
+              <div className="flex h-14 items-center gap-2 px-4" role="status">
+                <Spinner /> Loading schedule generator
+              </div>
+            }
+          >
+            <Generator
+              plan={plan}
+              catalog={session.catalog}
+              initialLock={session.lock}
+              onPreview={setGenerated}
+              onClose={closeGenerator}
+              onSave={(result) =>
+                ask({
+                  title: "Save generated schedule",
+                  description: "Your original plan stays unchanged.",
+                  name: name.slice(0, 88) + " alternative",
+                  confirm: "Save",
+                  submit: (label) => {
+                    if (library.create({ ...result, name: label })) {
+                      closeGenerator();
+                    }
+                  },
+                })
+              }
+            />
+          </Suspense>
+        ) : (
+          <PlannerHeader
+            generateButton={generateButton}
+            generate={!shared && courses.length && catalog.data ? () => generate() : undefined}
+            library={library}
+            shared={!!shared}
+            ask={ask}
+            tell={tell}
+            png={png}
+            ics={() => setExporting(true)}
+          />
+        )}
+        {repair && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
+          >
+            <span>This section overlaps another class.</span>
+            <Button size="sm" variant="outline" onClick={() => generate(repair)}>
+              Find alternatives
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Keep conflict"
+              onClick={() => setRepair(null)}
+            >
+              <X />
+            </Button>
+          </div>
+        )}
         {!library.available && (
           <Alert variant="destructive">
             <AlertDescription>
@@ -170,9 +282,15 @@ export function Planner({ shared }: { shared?: Plan }) {
               course={current}
               ids={expandedCourse.item.sections}
               selected={selected}
-              readonly={!!shared}
+              readonly={readonly}
               show={show}
-              pick={(s) => edit(choose(plan, current, s))}
+              pick={(s) => {
+                if (expandedCourse.item.sections.includes(s.id)) {
+                  edit(choose(plan, current, s));
+                } else {
+                  replace(current, s);
+                }
+              }}
             />
           ) : (
             <div className="flex-1 text-sm text-muted-foreground">
@@ -195,7 +313,8 @@ export function Planner({ shared }: { shared?: Plan }) {
           <Week
             crop={crop}
             bounds={bounds}
-            items={preview ? slots(plan, all, preview) : selected}
+            items={preview && !session ? slots(plan, all, preview) : selected}
+            switcher={readonly ? undefined : { plan, catalog: all, replace }}
             open={(m) => focusSection(m.course, m.section)}
           />
         </div>

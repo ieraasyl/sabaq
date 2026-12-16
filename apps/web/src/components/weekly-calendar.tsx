@@ -13,6 +13,10 @@ import {
   instructorLabel,
   meetingTime,
 } from "@/lib/format";
+import { ArrowLeftRight } from "lucide-react";
+import { EventBody, Seats } from "./calendar/event-body";
+import { useSectionSwitch, Targets } from "./calendar/section-switch";
+import type { Switcher } from "./calendar/section-switch";
 export function gridBounds(meetings: Array<Meeting>) {
   let start = 8,
     end = 19,
@@ -40,8 +44,12 @@ function CalendarEvent({
   count,
   start,
   conflict,
+  dragged,
   open,
+  controls,
 }: {
+  dragged: boolean;
+  controls?: ReturnType<ReturnType<typeof useSectionSwitch>["controls"]>;
   meeting: Slot;
   lane: number;
   count: number;
@@ -50,38 +58,56 @@ function CalendarEvent({
   open?: (meeting: Slot) => void;
 }) {
   return (
-    <Button
-      variant="ghost"
-      type="button"
-      className={eventVariants({
-        state: m.preview ? "preview" : "selected",
-        conflict: Boolean(conflict),
-      })}
-      aria-description={conflict || undefined}
-      onClick={() => open?.(m)}
-      style={{
-        top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
-        height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
-        left: (100 * lane) / count + "%",
-        width: 100 / count + "%",
-        ...eventStyle(m),
-      }}
-    >
-      <span className="event-heading">
-        <b className="truncate">
-          {conflict && <span>!&nbsp;</span>}
-          {m.label}
-        </b>
-        <span className="shrink-0 font-medium tabular-nums">
-          <span className="sr-only">Enrolled / seats </span>
-          {enrollment(m)}
-        </span>
-      </span>
-      <span className="block truncate">{instructorLabel(m.faculty)}</span>
-      <span className="block truncate">
-        {meetingTime(m)} / {roomLabel(m.room)}
-      </span>
-    </Button>
+    <>
+      <Button
+        onPointerDown={controls?.press}
+        title={controls ? "Drag to change section" : undefined}
+        variant="ghost"
+        type="button"
+        className={eventVariants({
+          state: m.preview ? "preview" : "selected",
+          conflict: Boolean(conflict),
+        })}
+        data-dragged={dragged || undefined}
+        aria-description={conflict || undefined}
+        onClick={() => open?.(m)}
+        style={{
+          top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
+          height: "calc(var(--hour) * " + (m.b! - m.a!) / 60 + " - 2px)",
+          left: (100 * lane) / count + "%",
+          width: 100 / count + "%",
+          ...eventStyle(m),
+        }}
+      >
+        <EventBody
+          label={m.label}
+          seats={<Seats>{enrollment(m)}</Seats>}
+          instructor={instructorLabel(m.faculty)}
+          place={meetingTime(m) + " / " + roomLabel(m.room)}
+          conflict={Boolean(conflict)}
+        />
+      </Button>
+      {controls && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="change-section"
+          data-course={m.course}
+          data-section={m.section}
+          aria-label={"Change section for " + m.label}
+          title="Change section"
+          style={{
+            top: "calc(var(--hour) * " + (m.a! / 60 - start) + " + 2px)",
+            right: "calc(" + (100 * (count - lane - 1)) / count + "% + 2px)",
+            ...eventStyle(m),
+          }}
+          onClick={controls.pick}
+          onPointerDown={controls.press}
+        >
+          <ArrowLeftRight />
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -91,17 +117,28 @@ export function Week({
   bounds,
   title,
   open,
+  switcher,
 }: {
+  switcher?: Switcher;
   items: Array<Slot>;
   crop?: boolean;
   bounds?: ReturnType<typeof gridBounds>;
   title?: string;
   open?: (m: Slot) => void;
 }) {
+  const { controls, grid, drag, dialog } = useSectionSwitch(switcher);
   const timed = items.filter((m) => m.day && m.a !== null && m.b !== null);
-  const full = bounds ?? gridBounds(timed);
+  const reachable: Array<Slot> = drag
+    ? [
+        ...timed,
+        ...drag.choices.flatMap(({ section }) =>
+          section.meetings.map((m) => ({ ...drag.source, ...m })),
+        ),
+      ]
+    : timed;
+  const full = bounds ?? gridBounds(reachable);
   const { cols } = full;
-  const fitted = crop ? croppedHours(timed) : null;
+  const fitted = crop ? croppedHours(reachable) : null;
   const { start, end } = fitted ?? full;
   return (
     <section
@@ -110,8 +147,11 @@ export function Week({
         fitted && !title ? ({ "--visible-hours": end - start } as React.CSSProperties) : undefined
       }
     >
+      {dialog}
       {title && <strong className="weekTitle">{title}</strong>}
       <div
+        ref={grid}
+        data-switching={!!drag}
         className="gridweek"
         style={{ gridTemplateColumns: "60px repeat(" + cols + ",minmax(0,1fr))" }}
       >
@@ -156,6 +196,12 @@ export function Week({
                       m.room,
                       m.faculty,
                     ])}
+                    controls={controls(m)}
+                    dragged={
+                      !m.preview &&
+                      drag?.source.course === m.course &&
+                      drag.source.section === m.section
+                    }
                     meeting={m}
                     lane={lane}
                     count={count}
@@ -165,6 +211,7 @@ export function Week({
                   />
                 );
               })}
+              {drag && <Targets drag={drag} day={day} start={start} />}
             </div>
           </div>
         ))}

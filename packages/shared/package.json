@@ -2,12 +2,16 @@
   "name": "@sabaq/shared",
   "private": true,
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./scheduling": "./scheduling.ts"
+  },
   "dependencies": {
     "zod": "latest"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

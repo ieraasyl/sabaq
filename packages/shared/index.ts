@@ -1,3 +1,6 @@
+import { overlap } from "./meetings.ts";
+import type { Meeting } from "./meetings.ts";
+export { days, first, overlap, type Meeting } from "./meetings.ts";
 import { z } from "zod";
 const id = z.string().min(1).max(80);
 export const snapshot = z.strictObject({
@@ -7,18 +10,6 @@ export const snapshot = z.strictObject({
 export type Plan = z.infer<typeof snapshot>;
 export const errors = z.enum(["invalid", "expired", "missing", "limited", "large", "server"]);
 export type Problem = { code: z.infer<typeof errors>; message: string };
-export type Meeting = {
-  day: string;
-  start: string | null;
-  end: string | null;
-  a: number | null;
-  b: number | null;
-  online: boolean;
-  faculty: string;
-  room: string;
-  capacity: number | null;
-  enrolled: number | null;
-};
 export type Section = { id: string; component: string; meetings: Array<Meeting> };
 export type Course = {
   id: string;
@@ -29,7 +20,6 @@ export type Course = {
   sections: Array<Section>;
 };
 export type Rule = { page: number; endPage?: number; context: string; fields: Array<string> };
-export const days = "MTWRFSU";
 const normalize = (s: string) => s.toLowerCase().replaceAll(/\s/g, "");
 export function search(c: Course, q: string) {
   return normalize(
@@ -48,36 +38,6 @@ export function choose(plan: Plan, c: Course, s: Section): Plan {
       return { ...item, sections: item.sections.includes(s.id) ? others : [...others, s.id] };
     }),
   };
-}
-export function first(m: Meeting, start = m.start, end = m.end) {
-  if (!start || !end || !m.day) {
-    return null;
-  }
-  const date = new Date(start);
-  date.setUTCDate(date.getUTCDate() + ((days.indexOf(m.day) + 8 - date.getUTCDay()) % 7));
-  const iso = date.toISOString().slice(0, 10);
-  return iso <= end ? iso : null;
-}
-export function overlap(x: Meeting, y: Meeting) {
-  if (
-    !x.day ||
-    x.day !== y.day ||
-    x.a === null ||
-    y.a === null ||
-    x.b === null ||
-    y.b === null ||
-    !x.start ||
-    !y.start ||
-    !x.end ||
-    !y.end
-  ) {
-    return false;
-  }
-  return (
-    x.a < y.b &&
-    y.a < x.b &&
-    !!first(x, x.start > y.start ? x.start : y.start, x.end < y.end ? x.end : y.end)
-  );
 }
 export const lifetime = 90 * 86_400_000;
 export type Slot = Meeting & {

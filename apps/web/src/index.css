@@ -323,11 +323,11 @@ html.dark {
   border-color: var(--muted-foreground);
   box-shadow: inset 0 1px 2px var(--border);
 }
-:is(.course-row, .section-option, .crop-toggle, .event):focus-visible {
+:is(.course-row, .section-option, .crop-toggle, .event, .change-section):focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: -2px;
 }
-.week .event:hover {
+.week .event:is(:hover, :has(+ .change-section:hover)) {
   --event-background: color-mix(in srgb, var(--event-fill), var(--event-hover) 14%);
 }
 .clash {
@@ -389,5 +389,124 @@ html.dark {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.change-section {
+  position: absolute;
+  z-index: 2;
+  color: var(--event-text);
+}
+.change-section:hover {
+  color: var(--event-text);
+  background-color: color-mix(in srgb, var(--event-fill), var(--event-hover) 28%);
+}
+/* Without hover, the button stays visible and the heading makes room for it. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .change-section {
+    width: 32px;
+    height: 32px;
+  }
+  .event:has(+ .change-section) .event-heading {
+    padding-right: 32px;
+  }
+}
+/* With a mouse, the button takes the place of the seat count on hover or focus. */
+@media (hover: hover) and (pointer: fine) {
+  .event:has(+ .change-section) {
+    cursor: grab;
+  }
+  .event:has(+ .change-section):hover,
+  .event:has(+ .change-section:hover) {
+    filter: drop-shadow(0 2px 4px rgb(0 0 0 / 25%));
+  }
+  .change-section:not(:hover) {
+    background-color: color-mix(in srgb, var(--event-fill), var(--event-hover) 14%);
+  }
+  .change-section:not(:hover, :focus-visible, .event:hover + *, .event:focus-visible + *) {
+    opacity: 0;
+  }
+  @container (width >= 128px) {
+    .event:is(:hover, :focus-visible):has(+ .change-section) .event-seats,
+    .event:has(+ .change-section:is(:hover, :focus-visible)) .event-seats {
+      opacity: 0;
+    }
+  }
+}
+.gridweek[data-switching="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+.gridweek[data-switching="true"] .event {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* The held copy carries the card, so every meeting it would vacate is left empty. */
+.gridweek[data-switching="true"] .event[data-dragged] {
+  opacity: 1;
+  color: transparent;
+  background: var(--muted);
+  box-shadow: none;
+  filter: none;
+}
+.event[data-drag-preview] {
+  --ease-lift: cubic-bezier(0.34, 1.5, 0.64, 1);
+  rotate: 2deg;
+  scale: 1.08;
+  filter: drop-shadow(0 18px 22px rgb(0 0 0 / 28%));
+  transition:
+    rotate 260ms var(--ease-lift),
+    scale 260ms var(--ease-lift),
+    filter 260ms var(--ease-snappy);
+  @starting-style {
+    rotate: 0deg;
+    scale: 1;
+    filter: drop-shadow(0 2px 4px rgb(0 0 0 / 25%));
+  }
+}
+.gridweek[data-switching="true"] .event .event-seats {
+  opacity: 1;
+}
+.gridweek[data-switching="true"] .change-section.change-section {
+  opacity: 0;
+  pointer-events: none;
+}
+.section-origin {
+  position: absolute;
+  inset-inline: 0;
+}
+.section-target {
+  position: absolute;
+  background: color-mix(in srgb, var(--event-fill) 40%, var(--background));
+  color: var(--foreground);
+  border: 2px dashed var(--event-fill);
+  border-radius: var(--radius);
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  padding: 0 4px;
+  line-height: 1.25;
+  text-align: left;
+  font-weight: 500;
+  z-index: 3;
+}
+.section-target[data-active="true"] {
+  color: var(--event-text);
+  background: var(--event-fill);
+  border-style: solid;
+  z-index: 4;
+}
+.section-target[data-conflict="true"] {
+  border-color: var(--destructive);
+}
+/* A time that clashes steps back to an outline, so the class it overlaps shows through. */
+.section-target[data-conflict="true"]:not([data-active="true"]) {
+  background: none;
+  border-width: 1px;
+  z-index: 2;
+  > * {
+    visibility: hidden;
   }
 }

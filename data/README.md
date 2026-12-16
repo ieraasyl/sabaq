@@ -9,6 +9,12 @@ The [importer](../apps/catalog/src/catalog/importer.py) verifies the three sourc
 3. Update the [schedule](../packages/shared/schedule.ts), including breaks and holidays from the registrar academic calendar, [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../apps/catalog/tests) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
 4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a verified baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments) before running `vp run import:prod spring-2027`.
 
+## Review scheduling assumptions
+
+Run `uv run --project apps/catalog --locked python -m catalog.diagnostics spring-2027` to inspect component patterns, duplicate meeting times, untimed sections and overlaps before publishing a new catalog. Substitute the term slug for other terms. This report reads local registrar files only.
+
+Review courses with no conflict-free combination and unusually large numbers of choices. Matching section numbers or seat totals alone cannot establish which components the registrar requires students to take together.
+
 ## Verify changes
 
 Run `vp run ready` for all checks and builds, or `vp run check:python` for Ruff, ty and the offline pytest suite. With `vp run dev` running, use a second terminal for the catalog integration test. The integration test imports the catalog twice and creates a local share.

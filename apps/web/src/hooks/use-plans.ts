@@ -31,9 +31,10 @@ export function usePlans(
     }
   }
   function edit(changes: Partial<Named>) {
-    if (!shared) {
-      save({ plans: plans.map((p, i) => (i === active ? { ...p, ...changes } : p)), active });
-    }
+    return (
+      !shared &&
+      save({ plans: plans.map((p, i) => (i === active ? { ...p, ...changes } : p)), active })
+    );
   }
   function undo() {
     const previous = history.at(-1);

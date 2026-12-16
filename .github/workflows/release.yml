@@ -21,6 +21,9 @@ jobs:
       - run: uv sync --project apps/catalog --locked
       - run: vp run verify spring-2027
       - run: vp run ready
+      - run: vp exec playwright install --with-deps chromium --only-shell
+        working-directory: apps/web
+      - run: node apps/web/test/planner.browser.ts
       - run: |
           vp run migrate
           vp run dev > /tmp/sabaq.log 2>&1 &
