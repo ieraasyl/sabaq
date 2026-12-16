@@ -7,7 +7,7 @@ The [importer](../apps/catalog/src/catalog/importer.py) verifies the three sourc
 1. Download the full XLS and PDF from [Course schedules](https://registrar.nu.edu.kz/course-schedules) and the UG PDF from [Course requirements](https://registrar.nu.edu.kz/course-requirements). Check that all three links use the same `termid` and the requirements link uses `academiclevel=1`.
 2. Save them as `schedule.xls`, `schedule.pdf` and `requirements.pdf` in `data/TERM`. Use a lowercase slug such as `spring-2027`. Follow the [Spring manifest](spring-2027/manifest.json) for original filenames, SHA-256 hashes and timestamps with UTC offsets. Prefer printed timestamps and use `null` when unknown.
 3. Update the [schedule](../packages/shared/schedule.ts), including breaks and holidays from the registrar academic calendar, [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../apps/catalog/tests) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
-4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a reviewed baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments) before running `vp run import:prod spring-2027`.
+4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a verified baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments) before running `vp run import:prod spring-2027`.
 
 ## Verify changes
 
@@ -17,7 +17,7 @@ Run `vp run ready` for all checks and builds, or `vp run check:python` for Ruff,
 vp run test:catalog
 ```
 
-Run `vp run sync:local` to download fresh reports and update local D1. If a change requires review, inspect `snapshot/changes.json`, `snapshot/previous.json` and `snapshot/catalog.json` under the printed temporary directory. To accept the reviewed change within the one-hour publication window, use `vp run sync spring-2027 --release <directory>/snapshot --approval <review-key>`.
+Run `vp run sync:local` to download fresh reports and update local D1. If it fails, inspect the files under the printed temporary directory.
 
 Run `vp run sync spring-2027 --term-id 826` to compare fresh registrar reports with the checked-in snapshot without writing to D1.
 
@@ -47,10 +47,10 @@ Times are in Almaty time (UTC+5).
 - Unchanged data advances only the checked time. Updated shows the active snapshot’s source time. The sidebar refreshes every five minutes while visible and warns after three missed checks with 15 minutes of grace. Manual imports clear the checked time, so the API falls back to the source time.
 - Publication checks row counts, JSON and the active version before switching catalogs. D1 keeps the active version and up to two distinct previous versions per term. Imports preserve shared plans.
 
-## Review and recovery
+## Publication and recovery
 
-Run **Sync registrar catalog** on `main` with an empty approval input for an extra check. Any course removal, removal of more than 2% of sections, changes beyond enrollment to more than 10% of sections, or rule changes affecting more than 10% of courses require review.
+The registrar is authoritative, so every snapshot that passes verification is published, whatever the size of the change. All three reports must download and parse, the XLS and PDF schedules must match, and each scheduled course must match one requirements record. If a check fails, the active catalog stays in place until the next sync.
 
-1. Open the failed run summary and inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest. Actions retains changed and held snapshots for 30 days.
-2. To approve, rerun the workflow manually with the review key. It downloads fresh reports and accepts the key only if both versions still match. For a stale key, start another check without approval. Extraction failures always block publication.
-3. For an authorized rollback, pause the workflow and restore the earlier `data/TERM` directory from Git or a verified artifact. Run `vp run verify spring-2027` and `vp run import:prod spring-2027`. Confirm the active catalog before resuming scheduled checks.
+Run **Sync registrar catalog** on `main` for an extra check. The run summary counts what changed. For details, inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest in the run's artifact. Actions retains changed snapshots for 30 days.
+
+For an authorized rollback, pause the workflow and restore the earlier `data/TERM` directory from Git or a verified artifact. Run `vp run verify spring-2027` and `vp run import:prod spring-2027`. Confirm the active catalog. Keep the workflow paused until the registrar corrects its reports, because the next sync publishes its current version again.

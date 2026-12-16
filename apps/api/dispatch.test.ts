@@ -8,7 +8,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("dispatches main without approval only for due registrar slots", async () => {
+test("dispatches main only for due registrar slots", async () => {
   const request = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", request);
   await dispatchCatalog(Date.parse("2026-12-25T01:37:00+05:00"), "test");

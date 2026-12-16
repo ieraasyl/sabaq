@@ -1,7 +1,6 @@
 """Prepare a verified snapshot without credentials, then compare it with active D1."""
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -78,32 +77,6 @@ def sections(courses):
     }
 
 
-def review_reasons(before, after, report):
-    reasons = []
-    if report["courses"]["removed"]:
-        reasons.append("Course removal")
-    count = sum(len(c["sections"]) for c in before)
-    if len(report["sections"]["removed"]) > count * 0.02:
-        reasons.append("Over 2% of sections removed")
-
-    # Enrollment alone can change across the entire catalog during registration.
-    def structural(catalog):
-        result = sections(canonical(catalog))
-        for section in result.values():
-            section["meetings"] = sorted(
-                json.dumps({k: v for k, v in m.items() if k != "enrolled"}, sort_keys=True)
-                for m in section["meetings"]
-            )
-        return result
-
-    old, new = structural(before), structural(after)
-    if sum(old.get(k) != new.get(k) for k in old.keys() | new.keys()) > count * 0.1:
-        reasons.append("Over 10% of sections changed beyond enrollment")
-    if len(report["rules"]) > len(before) * 0.1:
-        reasons.append("Over 10% of course rules changed")
-    return reasons
-
-
 def active(term, remote):
     rows = query(
         remote,
@@ -111,15 +84,11 @@ def active(term, remote):
         JOIN courses USING(term,version) WHERE term={quote(term)}""",
     )
     if not rows:
-        raise RuntimeError("Seed the term from a reviewed snapshot before syncing")
+        raise RuntimeError("Seed the term from a verified snapshot before syncing")
     return rows[0], [dict(json.loads(r["details"]), rules=json.loads(r["rules"])) for r in rows]
 
 
-def approval_key(previous, candidate):
-    return hashlib.sha256(f"{previous}:{candidate}".encode()).hexdigest()
-
-
-def release(root, term, remote, approval=""):
+def release(root, term, remote):
     folder, stamp = verify(term, root)
     candidate = json.loads((root / "catalog.json").read_text())
     candidate_version = digest(candidate)
@@ -134,9 +103,6 @@ def release(root, term, remote, approval=""):
     if source < datetime.fromisoformat(state["stamp"]):
         raise ValueError("Source predates active catalog")
     checked = now.isoformat(timespec="seconds")
-    key = approval_key(version, candidate_version)
-    if approval and approval != key:
-        raise ValueError("Reviewed versions no longer match. Run a new unapproved sync.")
     if digest(before) == candidate_version:
         result = query(
             remote,
@@ -151,8 +117,7 @@ def release(root, term, remote, approval=""):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print("changed=true", file=out)
     report = changes(before, candidate)
-    reasons = review_reasons(before, candidate, report)
-    report.update(previous=version, candidate=candidate_version, review=reasons)
+    report.update(previous=version, candidate=candidate_version)
     (root / "previous.json").write_text(json.dumps(before, indent=2))
     (root / "changes.json").write_text(json.dumps(report, indent=2))
     summary = ["## Registrar changes"]
@@ -160,15 +125,10 @@ def release(root, term, remote, approval=""):
         for kind, ids in report[group].items():
             summary.append(f"- {group.title()} {kind}: {len(ids)}")
     summary.append(f"- Rules changed: {len(report['rules'])}")
-    summary.extend(f"- Review required: {reason}" for reason in reasons)
-    if reasons:
-        summary.append("Approved for this exact change." if approval else f"Review key `{key}`")
     print("\n".join(summary))
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print(*summary, sep="\n", file=out)
-    if reasons and not approval:
-        raise RuntimeError("Review the archived changes and dispatch with the review key to approve")
     publish(term, stamp, candidate, remote, checked, version)
 
 
@@ -197,21 +157,20 @@ def main():
     mode.add_argument("--local", action="store_true", help="Sync the scheduled term to local D1")
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--release", type=Path)
-    parser.add_argument("--approval", default="")
     parser.add_argument("--production", action="store_true")
     args = parser.parse_args()
     if args.production and not args.release:
         parser.error("--production requires --release")
     if args.local:
-        if args.term or args.term_id is not None or args.approval:
-            parser.error("--local uses the shared schedule. Use --release for reviewed changes.")
+        if args.term or args.term_id is not None:
+            parser.error("--local uses the shared schedule. Use --release for a prepared snapshot.")
         sync_local()
         return
     if not args.term:
         parser.error("term is required unless using --local")
     baseline_folder, _ = verify(args.term)
     if args.release:
-        release(args.release, args.term, args.production, args.approval)
+        release(args.release, args.term, args.production)
         return
     if not args.term_id:
         parser.error("--term-id is required to download reports")

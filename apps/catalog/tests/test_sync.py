@@ -11,7 +11,7 @@ import pytest
 
 from catalog import importer, registrar, sync
 from catalog.importer import ROOT, digest, publish
-from catalog.sync import active, approval_key, changes, prepare, release, retry_delay, review_reasons
+from catalog.sync import active, prepare, release, retry_delay
 
 
 def sample():
@@ -159,25 +159,16 @@ def test_routine_update_and_concurrent_write(apply, tmp_path, stamp):
     assert active("test", False)[0]["version"] == digest(candidate)
 
 
-def test_hold_removals_without_marking_verified(apply, tmp_path):
-    with pytest.raises(RuntimeError, match="Review"):
-        apply(sample()[1:])
-    state, _ = active("test", False)
-    assert state["version"] == digest(sample())
-    assert state["checked"] is None
-    assert (tmp_path / "changes.json").exists()
-
-
-def test_approval_is_bound_to_both_versions(apply, tmp_path):
-    candidate = sample()[1:]
-    with pytest.raises(RuntimeError):
-        apply(candidate)
-    before, after = digest(sample()), digest(candidate)
-    for key in (approval_key("old", after), approval_key(before, "other")):
-        with pytest.raises(ValueError):
-            release(tmp_path, "test", False, key)
-    release(tmp_path, "test", False, approval_key(before, after))
-    assert active("test", False)[0]["version"] == after
+def test_publish_registrar_changes_of_any_size(apply, tmp_path):
+    candidate = sample()[40:]
+    for course in candidate:
+        course["rules"] = [{"fields": ["new"]}]
+        course["sections"][0]["meetings"][0]["room"] = "new"
+    state, saved = apply(candidate)
+    assert state["version"] == digest(candidate)
+    assert state["checked"] is not None
+    assert digest(saved) == digest(candidate)
+    assert len(json.loads((tmp_path / "changes.json").read_text())["courses"]["removed"]) == 40
 
 
 def test_stale_download_cannot_advance_check_time(apply, monkeypatch):
@@ -185,16 +176,6 @@ def test_stale_download_cannot_advance_check_time(apply, monkeypatch):
     with pytest.raises(ValueError, match="publication window"):
         apply(sample())
     assert active("test", False)[0]["checked"] is None
-
-
-def test_bulk_enrollment_is_routine_but_mass_changes_are_held():
-    before, candidate = sample(), sample()
-    for course in candidate:
-        course["sections"][0]["meetings"][0]["enrolled"] = 12
-    assert not review_reasons(before, candidate, changes(before, candidate))
-    for course in candidate:
-        course["sections"][0]["meetings"][0]["room"] = "new"
-    assert review_reasons(before, candidate, changes(before, candidate))
 
 
 def test_retries_complete_download(tmp_path, monkeypatch):
@@ -212,8 +193,8 @@ def test_retries_complete_download(tmp_path, monkeypatch):
     assert sleep.call_count == 2
 
 
-@pytest.mark.parametrize("held", [False, True])
-def test_local_sync(monkeypatch, tmp_path, held):
+@pytest.mark.parametrize("failed", [False, True])
+def test_local_sync(monkeypatch, tmp_path, failed):
     directory = tmp_path / "sync"
     directory.mkdir()
     snapshot = directory / "snapshot"
@@ -224,12 +205,12 @@ def test_local_sync(monkeypatch, tmp_path, held):
     monkeypatch.setattr(sync, "mkdtemp", Mock(return_value=str(directory)))
     monkeypatch.setattr(sync, "verify", Mock())
     download = Mock()
-    publish_local = Mock(side_effect=RuntimeError("review") if held else None)
+    publish_local = Mock(side_effect=RuntimeError("publish") if failed else None)
     monkeypatch.setattr(sync, "prepare", download)
     monkeypatch.setattr(sync, "release", publish_local)
 
-    if held:
-        with pytest.raises(RuntimeError, match="review"):
+    if failed:
+        with pytest.raises(RuntimeError, match="publish"):
             sync.main()
         assert snapshot.is_dir()
     else:

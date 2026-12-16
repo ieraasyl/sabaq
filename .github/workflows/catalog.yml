@@ -1,11 +1,6 @@
 name: Sync registrar catalog
 on:
   workflow_dispatch:
-    inputs:
-      approval:
-        description: Review key from a held sync. Leave empty for a normal check.
-        type: string
-        required: false
 permissions:
   contents: read
 concurrency:
@@ -40,14 +35,13 @@ jobs:
           uv sync --project apps/catalog --locked
       - name: Download and reconcile all three reports
         run: vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"
-      - name: Compare with active D1 and release routine updates
+      - name: Compare with active D1 and publish any change
         id: release
         env:
-          REVIEW_KEY: ${{ inputs.approval }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: vp run sync:prod "$TERM_SLUG" --release "$RUNNER_TEMP/snapshot" --approval "$REVIEW_KEY"
-      - name: Archive changed or held snapshot
+        run: vp run sync:prod "$TERM_SLUG" --release "$RUNNER_TEMP/snapshot"
+      - name: Archive changed snapshot
         if: always() && steps.release.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
