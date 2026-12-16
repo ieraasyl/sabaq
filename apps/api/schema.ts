@@ -6,6 +6,7 @@ export const terms = sqliteTable("terms", {
   checked: text(),
   previous: text(),
   older: text(),
+  enrollment: text(),
 });
 export const courses = sqliteTable(
   "courses",

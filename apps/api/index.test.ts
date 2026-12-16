@@ -95,3 +95,21 @@ test("groups catalog changes into pages of updates, newest first", async () => {
   expect(second.updates.map((u) => u.published)).toEqual([times[0]]);
   expect(second.next).toBeNull();
 });
+
+const openSection = (id: string) => ({ id, component: "L", meetings: [{ enrolled: 0 }] });
+
+test("adds current enrollment to the catalog", async () => {
+  await applyD1Migrations(env.DB, env.MIGRATIONS);
+  await env.DB.prepare(
+    "INSERT INTO terms(term,version,stamp,enrollment) VALUES ('seats','v','date',?)",
+  )
+    .bind(JSON.stringify({ "ANT110/1L": 23 }))
+    .run();
+  await env.DB.prepare("INSERT INTO courses VALUES ('seats','v','ANT110',?,'[]')")
+    .bind(JSON.stringify({ id: "ANT110", sections: [openSection("1L"), openSection("2L")] }))
+    .run();
+  const response = await exports.default.fetch("https://example.org/api/catalog/seats");
+  const [course] =
+    await response.json<Array<{ sections: Array<ReturnType<typeof openSection>> }>>();
+  expect(course.sections.map((s) => s.meetings[0].enrolled)).toEqual([23, 0]);
+});

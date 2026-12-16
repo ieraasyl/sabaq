@@ -12,7 +12,7 @@ from shutil import rmtree
 from tempfile import TemporaryDirectory, mkdtemp
 from urllib.error import HTTPError
 
-from .importer import ROOT, active, canonical, digest, extract, publish, query, quote, verify
+from .importer import ROOT, active, canonical, digest, enrollment, extract, publish, query, quote, verify
 from .registrar import download
 
 
@@ -97,7 +97,7 @@ def release(root, term, remote):
     if digest(before) == candidate_version:
         result = query(
             remote,
-            f"""UPDATE terms SET checked={quote(checked)}
+            f"""UPDATE terms SET checked={quote(checked)}, enrollment={quote(enrollment(candidate))}
             WHERE term={quote(term)} AND version={quote(version)} RETURNING checked""",
         )
         if result != [{"checked": checked}]:

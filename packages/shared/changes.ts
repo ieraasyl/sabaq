@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Meeting, Section } from "./index.ts";
+import type { Course, Meeting, Section } from "./index.ts";
 
 const meeting = z.object({
   day: z.string(),
@@ -39,6 +39,14 @@ export type CatalogUpdate = {
   published: string;
   courses: Array<CourseChange>;
 };
+
+/** Whether two catalogs differ only in how many students have enrolled. */
+export function sameClasses(a: Array<Course>, b: Array<Course>) {
+  const [x, y] = [a, b].map((catalog) =>
+    JSON.stringify(catalog, (key, value: unknown) => (key === "enrolled" ? undefined : value)),
+  );
+  return x === y;
+}
 
 export type ChangeKind = "time" | "dates" | "room" | "instructor" | "seats";
 

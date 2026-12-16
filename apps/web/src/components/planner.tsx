@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { choose, conflictsFor, slots } from "@sabaq/shared";
 import type { Course, Plan, Section } from "@sabaq/shared";
+import { sameClasses } from "@sabaq/shared/changes";
 import { Spinner } from "@/components/ui/spinner";
 import type { SectionRef } from "@sabaq/shared/scheduling";
 import { Crop, WandSparkles, X } from "lucide-react";
@@ -69,23 +70,27 @@ export function Planner({ shared }: { shared?: Plan }) {
   const catalog = useQuery(catalogQuery(term));
   const all = catalog.data ?? [];
   const queryClient = useQueryClient();
-  const { data: version } = useQuery({
+  const { data: info } = useQuery({
     ...termsQuery,
-    select: (terms) => terms.find((t) => t.term === term)?.version,
+    select: (terms) => terms.find((t) => t.term === term),
   });
-  const versions = useRef(new Map<string, string>());
+  const version = info?.version;
+  const checked = info?.checked;
+  const synced = useRef(new Map<string, { version: string; checked?: string | null }>());
   useEffect(() => {
     if (!version) {
       return;
     }
-    const known = versions.current.get(term);
-    versions.current.set(term, version);
-    if (known && known !== version) {
-      for (const key of ["catalog", "rules", "changes"]) {
-        void queryClient.invalidateQueries({ queryKey: [key, term] });
-      }
+    const known = synced.current.get(term);
+    synced.current.set(term, { version, checked });
+    if (!known || (known.version === version && known.checked === checked)) {
+      return;
     }
-  }, [queryClient, term, version]);
+    // Every check can bring new enrollment. Only a new version changes rules or history.
+    for (const key of known.version === version ? ["catalog"] : ["catalog", "rules", "changes"]) {
+      void queryClient.invalidateQueries({ queryKey: [key, term] });
+    }
+  }, [queryClient, term, version, checked]);
   const { changes, dismiss } = useSeenSections({
     plan,
     plans: library.plans,
@@ -132,7 +137,9 @@ export function Planner({ shared }: { shared?: Plan }) {
     show("");
   }
 
-  if (session && session.catalog !== all) {
+  if (session && session.catalog !== all && sameClasses(session.catalog, all)) {
+    setSession({ ...session, catalog: all });
+  } else if (session && session.catalog !== all) {
     closeGenerator();
     ask(null);
     tell("The catalog changed. Generate schedules again to use the latest sections.");

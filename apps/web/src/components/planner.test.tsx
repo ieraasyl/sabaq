@@ -266,6 +266,14 @@ test("discard generation if a catalog refresh changes section details", async ()
   );
   fireEvent.click(view.getByRole("button", { name: "Generate schedules" }));
   await view.findByText("Back to plan");
+  // New enrollment numbers leave the generator open.
+  const seats = course.sections.map((s) => ({
+    ...s,
+    meetings: s.meetings.map((m) => ({ ...m, enrolled: 31 })),
+  }));
+  client.setQueryData(key, [{ ...course, sections: seats }]);
+  await view.findAllByText("31/40");
+  expect(view.getByText("Back to plan")).toBeTruthy();
   client.setQueryData(key, [{ ...course, sections: course.sections.slice(1) }]);
   await view.findByText(/catalog changed/i);
   expect(view.queryByText("Back to plan")).toBeNull();

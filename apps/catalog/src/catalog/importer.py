@@ -216,16 +216,28 @@ def extract(folder):
 
 
 def canonical(catalog):
+    """Normalize a catalog for comparison. Enrollment changes hourly and is stored on its own."""
+
     def ordered(section):
-        return dict(
-            section, meetings=sorted(section["meetings"], key=lambda m: json.dumps(m, sort_keys=True))
-        )
+        meetings = [{k: v for k, v in m.items() if k != "enrolled"} for m in section["meetings"]]
+        return dict(section, meetings=sorted(meetings, key=lambda m: json.dumps(m, sort_keys=True)))
 
     return {c["id"]: dict(c, sections={s["id"]: ordered(s) for s in c["sections"]}) for c in catalog}
 
 
 def digest(catalog):
     return hashlib.sha256(json.dumps(canonical(catalog), sort_keys=True).encode()).hexdigest()
+
+
+def enrollment(catalog):
+    """Map COURSE/SECTION to the number of enrolled students."""
+    counts = {}
+    for course in catalog:
+        for section in course["sections"]:
+            values = [m["enrolled"] for m in section["meetings"] if m["enrolled"] is not None]
+            if values:
+                counts[f"{course['id']}/{section['id']}"] = int(max(values))
+    return json.dumps(counts, separators=(",", ":"))
 
 
 def visible(section):
@@ -320,13 +332,14 @@ def publish(term, stamp, catalog, remote, checked=None, baseline=None):
             lines.append(f"""INSERT INTO changes(term,published,course,version,previous,stamp,payload)
                 SELECT {",".join(map(quote, values))} WHERE {complete} AND {unchanged};""")
     guard = f"AND {unchanged}" if baseline else ""
-    lines.append(f"""INSERT INTO terms(term,version,stamp,checked)
-        SELECT {quote(term)},{quote(version)},{quote(stamp)},{quote(checked)}
+    lines.append(f"""INSERT INTO terms(term,version,stamp,checked,enrollment)
+        SELECT {quote(term)},{quote(version)},{quote(stamp)},{quote(checked)},{quote(enrollment(catalog))}
         WHERE {complete} {guard}
         ON CONFLICT(term) DO UPDATE SET
           older=CASE WHEN version=excluded.version OR previous=excluded.version THEN older ELSE previous END,
           previous=CASE WHEN version=excluded.version THEN previous ELSE version END,
-          version=excluded.version, stamp=excluded.stamp, checked=excluded.checked;""")
+          version=excluded.version, stamp=excluded.stamp, checked=excluded.checked,
+          enrollment=excluded.enrollment;""")
     # Only prune after activation, scoped to the same term and winning version.
     lines.append(f"""DELETE FROM courses WHERE term={quote(term)} AND EXISTS (
         SELECT 1 FROM terms t WHERE t.term=courses.term AND t.version={quote(version)}

@@ -40,10 +40,24 @@ const app = new Hono<{ Bindings: Bindings }>()
     ),
   )
   .get("/catalog/:term", async (c) => {
-    const rows = await c.env.DB.prepare("SELECT details" + active + " ORDER BY id")
-      .bind(c.req.param("term"))
-      .all<{ details: string }>();
-    return c.json(rows.results.map((r) => JSON.parse(r.details) as Course));
+    const term = c.req.param("term");
+    const [rows, terms] = await c.env.DB.batch<{ details: string; enrollment: string | null }>([
+      c.env.DB.prepare("SELECT details" + active + " ORDER BY id").bind(term),
+      c.env.DB.prepare("SELECT enrollment FROM terms WHERE term=?").bind(term),
+    ]);
+    const enrolled = JSON.parse(terms.results[0]?.enrollment ?? "{}") as Record<string, number>;
+    return c.json(
+      rows.results.map((r) => {
+        const course = JSON.parse(r.details) as Course;
+        for (const section of course.sections) {
+          const count = enrolled[course.id + "/" + section.id];
+          for (const meeting of count === undefined ? [] : section.meetings) {
+            meeting.enrolled = count;
+          }
+        }
+        return course;
+      }),
+    );
   })
   .get("/rules/:term/:id", async (c) => {
     const rules = await c.env.DB.prepare("SELECT rules" + active + " AND id=?")

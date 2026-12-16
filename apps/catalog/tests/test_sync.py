@@ -281,3 +281,21 @@ def test_local_sync(monkeypatch, tmp_path, failed):
         assert not directory.exists()
     download.assert_called_once_with(snapshot, "test", 42)
     publish_local.assert_called_once_with(snapshot, "test", remote=False)
+
+
+def test_enrollment_updates_without_a_new_version(apply, db, tmp_path):
+    candidate = sample()
+    for meeting in candidate[0]["sections"][0]["meetings"]:
+        meeting["enrolled"] = 23.0
+    state, _ = apply(candidate)
+    assert state["version"] == digest(sample())
+    assert state["checked"] is not None
+    assert not (tmp_path / "changes.json").exists()
+    counts = json.loads(db.execute("SELECT enrollment FROM terms WHERE term='test'").fetchone()[0])
+    assert (counts["0/1L"], counts["1/1L"]) == (23, 0)
+    candidate[0]["sections"][0]["meetings"][0]["room"] = "new"
+    candidate[1]["sections"][0]["meetings"][0]["enrolled"] = 7
+    apply(candidate)
+    assert json.loads((tmp_path / "changes.json").read_text())["sections"]["modified"] == ["0 1L"]
+    counts = json.loads(db.execute("SELECT enrollment FROM terms WHERE term='test'").fetchone()[0])
+    assert (counts["0/1L"], counts["1/1L"]) == (23, 7)
