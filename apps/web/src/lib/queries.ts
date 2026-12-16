@@ -1,7 +1,35 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { Plan } from "@sabaq/shared";
 import { api, failure } from "@/lib/api";
 
+export const termsQuery = queryOptions({
+  queryKey: ["terms"],
+  refetchInterval: 5 * 60_000,
+  queryFn: async () => {
+    const response = await api.terms.$get();
+    if (!response.ok) {
+      throw Error("Unable to load catalog dates");
+    }
+    return response.json();
+  },
+});
+export function changesQuery(term: string) {
+  return infiniteQueryOptions({
+    queryKey: ["changes", term],
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
+      const response = await api.changes[":term"].$get({
+        param: { term },
+        query: { before: pageParam },
+      });
+      if (!response.ok) {
+        throw Error("Unable to load catalog changes");
+      }
+      return response.json();
+    },
+    getNextPageParam: (page) => page.next,
+  });
+}
 export function catalogQuery(term: string) {
   return queryOptions({
     queryKey: ["catalog", term],

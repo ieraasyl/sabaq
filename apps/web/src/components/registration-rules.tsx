@@ -1,8 +1,8 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
+import { ruleLabel } from "@/lib/format";
 import { rulesQuery } from "@/lib/queries";
-const requirements = ["Prerequisites", "Corequisites", "Antirequisites"];
 
 export default function RegistrationRules({ term, id }: { term: string; id: string }) {
   const rules = useQuery(rulesQuery(term, id));
@@ -27,7 +27,7 @@ export default function RegistrationRules({ term, id }: { term: string; id: stri
   }
   const r = rules.data[0];
   const entries = r.fields.flatMap((value, index) =>
-    value.trim() ? [{ label: requirements[index] ?? "Priority " + (index - 2), value }] : [],
+    value.trim() ? [{ label: ruleLabel(index), value }] : [],
   );
   return entries.length ? (
     <dl className="divide-y">

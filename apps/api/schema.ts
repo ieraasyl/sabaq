@@ -23,3 +23,16 @@ export const plans = sqliteTable("plans", {
   payload: text().notNull(),
   expires: integer().notNull(),
 });
+export const changes = sqliteTable(
+  "changes",
+  {
+    term: text().notNull(),
+    published: text().notNull(),
+    course: text().notNull(),
+    version: text().notNull(),
+    previous: text().notNull(),
+    stamp: text().notNull(),
+    payload: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.term, t.published, t.course] })],
+);

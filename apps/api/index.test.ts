@@ -26,7 +26,7 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
     .run();
   const terms = await exports.default.fetch("https://example.org/api/terms");
   expect(await terms.json()).toEqual([
-    { term: "term", stamp: "date", checked: null, delayed: false },
+    { term: "term", version: "v", stamp: "date", checked: null, changed: null, delayed: false },
   ]);
   const url = "https://example.org/api/plans";
   const post = (sections: Array<string>) =>
@@ -65,4 +65,33 @@ test("immutable snapshots validate components and expire exactly at 90 days", as
   expect(await (await exports.default.fetch(href)).text()).not.toContain(image);
   expect(await (await exports.default.fetch(image)).text()).toBe("default preview");
   date.mockRestore();
+});
+
+const readChanges = async (query = "") =>
+  (await exports.default.fetch("https://example.org/api/changes/paged" + query)).json<{
+    updates: Array<{ published: string; courses: Array<{ id: string }> }>;
+    next: string | null;
+  }>();
+
+test("groups catalog changes into pages of updates, newest first", async () => {
+  await applyD1Migrations(env.DB, env.MIGRATIONS);
+  const side = { code: "ANT 110", title: "Anthropology", us: 3, credits: 6, sections: [] };
+  const insert = env.DB.prepare("INSERT INTO changes VALUES ('paged',?,?,'b','a','stamp',?)");
+  const times = Array.from({ length: 21 }, (_, i) => new Date(i * 60_000).toISOString());
+  await env.DB.batch(
+    times.flatMap((time) =>
+      ["ANT110", "BIOL110"].map((id) =>
+        insert.bind(time, id, JSON.stringify({ before: null, after: side })),
+      ),
+    ),
+  );
+  const first = await readChanges();
+  expect(first.updates.map((u) => u.published)).toEqual(times.slice(1).reverse());
+  expect(first.updates[0].courses).toEqual([
+    { id: "ANT110", before: null, after: side },
+    { id: "BIOL110", before: null, after: side },
+  ]);
+  const second = await readChanges("?before=" + encodeURIComponent(first.next!));
+  expect(second.updates.map((u) => u.published)).toEqual([times[0]]);
+  expect(second.next).toBeNull();
 });

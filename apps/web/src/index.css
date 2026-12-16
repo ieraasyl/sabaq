@@ -335,6 +335,17 @@ html.dark {
     inset 0 0 0 2px var(--course-conflict),
     inset 0 0 0 3px currentColor;
 }
+/* A dot marks a class that the registrar changed since the student last checked. */
+.event[data-changed]::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .offscreen {
   position: fixed;
   left: -10000px;

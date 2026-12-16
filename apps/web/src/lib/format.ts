@@ -99,3 +99,5 @@ export const componentLabels = new Map(
     S: "Seminar",
   }),
 );
+const requirements = ["Prerequisites", "Corequisites", "Antirequisites"];
+export const ruleLabel = (index: number) => requirements[index] ?? "Priority " + (index - 2);

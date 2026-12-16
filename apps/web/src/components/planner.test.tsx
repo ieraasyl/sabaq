@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { render, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Planner } from "./planner";
@@ -24,7 +24,15 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   client.setQueryData(["rules", term, "ANT110"], []);
   client.setQueryData(
     ["terms"],
-    [{ term, stamp: "2026-12-14T21:23:11+05:00", checked: "2026-12-14T19:49:16Z", delayed: true }],
+    [
+      {
+        term,
+        stamp: "2026-12-14T21:23:11+05:00",
+        changed: "2026-12-14T16:23:40Z",
+        checked: "2026-12-14T19:49:16Z",
+        delayed: true,
+      },
+    ],
   );
 
   const mount = (shared?: Plan) =>
@@ -40,7 +48,9 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
     "https://registrar.nu.edu.kz/course-schedules",
   );
   expect(view.container.querySelector("header")?.textContent).not.toMatch(/Spring 2027|ECTS/);
-  expect(view.getByText(/14 Dec 2026.*21:23/)).toBeTruthy();
+  expect(view.getByText(/14 Dec 2026.*21:23/).parentElement?.textContent).toMatch(
+    /^Last change synced/,
+  );
   expect(view.getByText(/15 Dec 2026.*00:49/)).toBeTruthy();
   expect(view.queryByRole("combobox", { name: "Term" })).toBeNull();
   expect(view.getByRole("combobox", { name: "Plan" }).textContent).toContain("My schedule");
@@ -215,7 +225,15 @@ test("current catalog shows timestamps without a registrar link", () => {
   client.setQueryData(["catalog", term], [course]);
   client.setQueryData(
     ["terms"],
-    [{ term, stamp: "2026-12-14T21:23:11+05:00", checked: "2026-12-14T19:49:16Z", delayed: false }],
+    [
+      {
+        term,
+        stamp: "2026-12-14T21:23:11+05:00",
+        changed: "2026-12-14T16:23:40Z",
+        checked: "2026-12-14T19:49:16Z",
+        delayed: false,
+      },
+    ],
   );
   const view = render(
     <QueryClientProvider client={client}>
@@ -254,4 +272,53 @@ test("discard generation if a catalog refresh changes section details", async ()
   expect(localStorage.getItem("sabaq")).toBe(saved);
   fireEvent.click(view.getByRole("button", { name: "Generate schedules" }));
   expect(await view.findByText(/Remove unavailable/)).toBeTruthy();
+});
+
+test("a new catalog version refreshes open tabs and reports changed classes", async () => {
+  const term = "spring-2027";
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const terms = (version: string) => [
+    {
+      term,
+      version,
+      stamp: "2026-12-14T21:23:11+05:00",
+      checked: null,
+      changed: null,
+      delayed: false,
+    },
+  ];
+  client.setQueryData(["catalog", term], [course]);
+  client.setQueryData(["terms"], terms("a"));
+  localStorage.setItem(
+    "sabaq",
+    JSON.stringify({
+      plans: [{ name: "Original", term, courses: [{ id: course.id, sections: ["2L"] }] }],
+      active: 0,
+    }),
+  );
+  const moved = {
+    ...course,
+    sections: course.sections.map((s) =>
+      s.id === "2L" ? { ...s, meetings: [{ ...meeting, day: "F" }] } : s,
+    ),
+  };
+  const fetched = vi.fn<typeof fetch>(async () => Response.json([moved]));
+  vi.stubGlobal("fetch", fetched);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Planner />
+    </QueryClientProvider>,
+  );
+  expect(view.queryByRole("region", { name: "Plan changes" })).toBeNull();
+  expect(fetched).not.toHaveBeenCalled();
+  client.setQueryData(["terms"], terms("b"));
+  const notice = within(await view.findByRole("region", { name: "Plan changes" }));
+  expect(notice.getByText("Time: was Thu 09:00 to 10:00, now Fri 09:00 to 10:00.")).toBeTruthy();
+  const event = view.container.querySelector(".week .event")!;
+  expect(event.getAttribute("aria-description")).toBe("Changed since you last checked");
+  fireEvent.click(notice.getByRole("button", { name: "ANT 110 2L" }));
+  await waitFor(() => expect(document.activeElement?.id).toBe("ANT110/2L"));
+  fireEvent.click(notice.getByRole("button", { name: "Dismiss changes" }));
+  expect(view.queryByRole("region", { name: "Plan changes" })).toBeNull();
+  expect(event.hasAttribute("data-changed")).toBe(false);
 });

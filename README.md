@@ -14,6 +14,12 @@ Add the courses you want, then choose **Generate schedules**. Lock sections you 
 
 The generator assumes one section per included component. Check linked sections, requirements and seats with the registrar. Untimed classes cannot be checked for overlaps. Large searches may stop early, so the best result shown may be one of several possibilities.
 
+## Follow registrar changes
+
+When the registrar moves, changes or removes a class in your plan, a notice above the calendar shows what it was and what it is now, including new overlaps. Your browser compares the catalog with the details it last showed you, so your plans stay on your device. Tracking starts the first time you open sabaq with that class selected.
+
+Choose **See changes** in the sidebar for the history of catalog updates. Switch to **My courses** to see only the courses in your saved plans.
+
 ## Run locally
 
 Install [Vite+](https://viteplus.dev/guide/) and [uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the repository root. uv installs Python 3.15.3 for the catalog.

@@ -50,13 +50,21 @@ Times are in Almaty time (UTC+5).
 
 - Downloads run sequentially with ten seconds between requests. Transient failures retry after 30 and 60 seconds. Longer `Retry-After` instructions take precedence. Delays over three minutes stop the run.
 - The [sync job](../apps/catalog/src/catalog/sync.py) compares normalized records with active D1, ignoring generation times and record order. The schedule must be at most an hour old, allowing five minutes of forward clock skew.
-- Unchanged data advances only the checked time. Updated shows the active snapshot’s source time. The sidebar refreshes every five minutes while visible and warns after three missed checks with 15 minutes of grace. Manual imports clear the checked time, so the API falls back to the source time.
+- Unchanged data advances only the checked time. The sidebar shows when the last recorded change was synced. It refreshes every five minutes while visible and warns after three missed checks with 15 minutes of grace. Manual imports clear the checked time, so the API falls back to the source time.
 - Publication checks row counts, JSON and the active version before switching catalogs. D1 keeps the active version and up to two distinct previous versions per term. Imports preserve shared plans.
+
+## Change history
+
+Each publication records one row per changed course in the D1 `changes` table, with the course and its changed sections before and after. Manual imports and rollbacks are recorded too. The first import of a term and a repeated publication add nothing. Rows are never pruned.
+
+Added or removed courses and sections count as changes, as do titles, credits, meeting days, times and dates, rooms, instructors, section capacity, requirements and priorities. Enrollment, room capacity, PDF page numbers, requirements headings and record order do not. A catalog that differs only in these becomes a new version without a history entry.
+
+The [importer](../apps/catalog/src/catalog/importer.py) decides what to record. The [shared module](../packages/shared/changes.ts) validates the rows and labels what changed. Keep the two aligned. The [backfill migration](../apps/api/drizzle/0004_backfill_changes.sql) holds the two updates published on December 15, 2026, before history was kept.
 
 ## Publication and recovery
 
 The registrar is authoritative, so every snapshot that passes verification is published, whatever the size of the change. All three reports must download and parse, the XLS and PDF schedules must match, and each scheduled course must match one requirements record. If a check fails, the active catalog stays in place until the next sync.
 
-Run **Sync registrar catalog** on `main` for an extra check. The run summary counts what changed. For details, inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest in the run's artifact. Actions retains changed snapshots for 30 days.
+Run **Sync registrar catalog** on `main` for an extra check. The run summary counts every difference, including page numbers. For details, inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest in the run's artifact. Actions retains changed snapshots for 30 days.
 
 For an authorized rollback, pause the workflow and restore the earlier `data/TERM` directory from Git or a verified artifact. Run `vp run verify spring-2027` and `vp run import:prod spring-2027`. Confirm the active catalog. Keep the workflow paused until the registrar corrects its reports, because the next sync publishes its current version again.

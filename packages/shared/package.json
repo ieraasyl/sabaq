@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./changes": "./changes.ts",
     "./scheduling": "./scheduling.ts"
   },
   "dependencies": {

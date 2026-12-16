@@ -12,7 +12,7 @@ from shutil import rmtree
 from tempfile import TemporaryDirectory, mkdtemp
 from urllib.error import HTTPError
 
-from .importer import ROOT, canonical, digest, extract, publish, query, quote, verify
+from .importer import ROOT, active, canonical, digest, extract, publish, query, quote, verify
 from .registrar import download
 
 
@@ -77,17 +77,6 @@ def sections(courses):
     }
 
 
-def active(term, remote):
-    rows = query(
-        remote,
-        f"""SELECT version,stamp,checked,details,rules FROM terms
-        JOIN courses USING(term,version) WHERE term={quote(term)}""",
-    )
-    if not rows:
-        raise RuntimeError("Seed the term from a verified snapshot before syncing")
-    return rows[0], [dict(json.loads(r["details"]), rules=json.loads(r["rules"])) for r in rows]
-
-
 def release(root, term, remote):
     folder, stamp = verify(term, root)
     candidate = json.loads((root / "catalog.json").read_text())
@@ -95,6 +84,8 @@ def release(root, term, remote):
     if candidate_version != json.loads((folder / "manifest.json").read_text())["catalogSha256"]:
         raise ValueError("Prepared catalog checksum mismatch")
     state, before = active(term, remote)
+    if not state:
+        raise RuntimeError("Seed the term from a verified snapshot before syncing")
     version = state["version"]
     now = datetime.now(UTC)
     source = datetime.fromisoformat(stamp)
@@ -129,7 +120,7 @@ def release(root, term, remote):
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print(*summary, sep="\n", file=out)
-    publish(term, stamp, candidate, remote, checked, version)
+    publish(term, stamp, candidate, remote, checked, (version, before))
 
 
 def sync_local():

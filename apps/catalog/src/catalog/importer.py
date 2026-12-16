@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -228,6 +228,40 @@ def digest(catalog):
     return hashlib.sha256(json.dumps(canonical(catalog), sort_keys=True).encode()).hexdigest()
 
 
+def visible(section):
+    """Drop details that change without affecting students, and the order of meetings."""
+    meetings = [
+        {k: v for k, v in m.items() if k != "enrolled"}
+        | {"room": re.sub(r"\s*-\s*cap:.*$", "", m["room"], flags=re.IGNORECASE)}
+        for m in section["meetings"]
+    ]
+    return dict(section, meetings=sorted(json.dumps(m, sort_keys=True) for m in meetings))
+
+
+def side(course, other):
+    """Describe one course as it compares to the other, keeping only what differs."""
+    if course is None:
+        return None
+    others = {s["id"]: visible(s) for s in other["sections"]} if other else {}
+    result = {k: course[k] for k in ("code", "title", "us", "credits")}
+    result["sections"] = [s for s in course["sections"] if visible(s) != others.get(s["id"])]
+    if other:
+        fields, previous = ([f for r in c["rules"] for f in r["fields"]] for c in (course, other))
+        if fields != previous:
+            result["rules"] = fields
+    return result
+
+
+def course_changes(before, after):
+    """Yield each changed course in the shape of courseChange in packages/shared/changes.ts."""
+    old, new = ({c["id"]: c for c in catalog} for catalog in (before, after))
+    for id in sorted(old.keys() | new.keys()):
+        a, b = old.get(id), new.get(id)
+        change = {"before": side(a, b), "after": side(b, a)}
+        if change["before"] != change["after"]:
+            yield id, change
+
+
 def quote(value):
     return "NULL" if value is None else "'" + value.replace("'", "''") + "'"
 
@@ -249,8 +283,25 @@ def query(remote, sql):
     return json.loads(execute(remote, "--json", "--command", sql))[0]["results"]
 
 
-def publish(term, stamp, catalog, remote, checked=None, expected=None):
+def active(term, remote):
+    rows = query(
+        remote,
+        f"""SELECT version,stamp,checked,details,rules FROM terms
+        JOIN courses USING(term,version) WHERE term={quote(term)}""",
+    )
+    catalog = [dict(json.loads(r["details"]), rules=json.loads(r["rules"])) for r in rows]
+    return (rows[0] if rows else None), catalog
+
+
+def publish(term, stamp, catalog, remote, checked=None, baseline=None):
+    """Activate a catalog. A baseline of (version, catalog) must still be active."""
     version = digest(catalog)
+    stamp = stamp or "Unknown"
+    if baseline is None:
+        state, before = active(term, remote)
+        previous = state and state["version"]
+    else:
+        previous, before = baseline
     lines = []
     for course in catalog:
         details = course.copy()
@@ -258,15 +309,20 @@ def publish(term, stamp, catalog, remote, checked=None, expected=None):
         values = [term, version, course["id"], json.dumps(details), json.dumps(reference)]
         lines.append("INSERT OR IGNORE INTO courses VALUES(" + ",".join(map(quote, values)) + ");")
     # Never activate an incomplete version or overwrite a concurrent sync.
-    guard = (
-        ""
-        if expected is None
-        else f"AND EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(expected)})"
-    )
+    complete = f"""(SELECT count(*) FROM courses WHERE term={quote(term)} AND version={quote(version)}
+        AND json_valid(details) AND json_valid(rules))={len(catalog)}"""
+    unchanged = f"EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(previous)})"
+    # Record history while the previous version is still active, so a retry adds nothing.
+    if previous:
+        published = datetime.now(UTC).isoformat(timespec="microseconds")
+        for id, change in course_changes(before, catalog):
+            values = [term, published, id, version, previous, stamp, json.dumps(change)]
+            lines.append(f"""INSERT INTO changes(term,published,course,version,previous,stamp,payload)
+                SELECT {",".join(map(quote, values))} WHERE {complete} AND {unchanged};""")
+    guard = f"AND {unchanged}" if baseline else ""
     lines.append(f"""INSERT INTO terms(term,version,stamp,checked)
-        SELECT {quote(term)},{quote(version)},{quote(stamp or "Unknown")},{quote(checked)}
-        WHERE (SELECT count(*) FROM courses WHERE term={quote(term)} AND version={quote(version)}
-        AND json_valid(details) AND json_valid(rules))={len(catalog)} {guard}
+        SELECT {quote(term)},{quote(version)},{quote(stamp)},{quote(checked)}
+        WHERE {complete} {guard}
         ON CONFLICT(term) DO UPDATE SET
           older=CASE WHEN version=excluded.version OR previous=excluded.version THEN older ELSE previous END,
           previous=CASE WHEN version=excluded.version THEN previous ELSE version END,

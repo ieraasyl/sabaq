@@ -21,6 +21,7 @@ See [README.md](README.md) for local setup. Run commands from the repository roo
 - Keep the three registrar reports and their manifest together under `data/TERM`, outside public assets. Preserve course and section IDs across imports. Keep unavailable selections in local plans.
 - Use TanStack file routes in `apps/web/src/routes`. Target Baseline Newly Available. Keep the absolute `/og.png` URL in [index.html](apps/web/index.html) aligned with the production hostname.
 - Import tests from `vite-plus/test`. Use `exports.default.fetch()` from `cloudflare:workers` for Worker requests.
+- Keep the rules for what counts as a change aligned between [the shared module](packages/shared/changes.ts) and the [importer](apps/catalog/src/catalog/importer.py). Personal change notices stay in browser storage.
 
 ## Regeneration
 

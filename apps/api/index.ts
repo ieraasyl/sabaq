@@ -3,10 +3,14 @@ import { share } from "./share";
 import type { Bindings } from "./bindings";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { validator } from "hono/validator";
 import { snapshot, lifetime, verificationDelayed } from "@sabaq/shared";
 import type { Course, Rule, Problem } from "@sabaq/shared";
+import { courseChange } from "@sabaq/shared/changes";
+import type { CatalogUpdate } from "@sabaq/shared/changes";
 const problem = (code: Problem["code"], message: string): Problem => ({ code, message });
 const active = " FROM courses JOIN terms USING(term,version) WHERE term=?";
+const updatesPerPage = 20;
 const invalid = problem("invalid", "Check the term, courses and selected sections.");
 const app = new Hono<{ Bindings: Bindings }>()
   .basePath("/api")
@@ -20,10 +24,14 @@ const app = new Hono<{ Bindings: Bindings }>()
   .get("/terms", async (c) =>
     c.json(
       (
-        await c.env.DB.prepare("SELECT term,stamp,checked FROM terms ORDER BY stamp DESC").all<{
+        await c.env.DB.prepare(
+          "SELECT term,version,stamp,checked,(SELECT max(published) FROM changes WHERE changes.term=terms.term) AS changed FROM terms ORDER BY stamp DESC",
+        ).all<{
           term: string;
+          version: string;
           stamp: string;
           checked: string | null;
+          changed: string | null;
         }>()
       ).results.map((row) => ({
         ...row,
@@ -43,6 +51,34 @@ const app = new Hono<{ Bindings: Bindings }>()
       .first<string>("rules");
     return c.json(JSON.parse(rules || "[]") as Array<Rule>);
   })
+  .get(
+    "/changes/:term",
+    validator("query", ({ before }) => ({ before: String(before ?? "") })),
+    async (c) => {
+      const term = c.req.param("term");
+      // Read one extra update to learn whether another page follows.
+      const { results } = await c.env.DB.prepare(
+        `SELECT course,version,previous,stamp,published,payload FROM changes
+      WHERE term=?1 AND published IN (SELECT DISTINCT published FROM changes
+        WHERE term=?1 AND (?2='' OR published<?2) ORDER BY published DESC LIMIT ?3)
+      ORDER BY published DESC,course`,
+      )
+        .bind(term, c.req.valid("query").before, updatesPerPage + 1)
+        .all<Omit<CatalogUpdate, "courses"> & { course: string; payload: string }>();
+      const updates: Array<CatalogUpdate> = [];
+      for (const { course, payload, ...update } of results) {
+        if (updates.at(-1)?.published !== update.published) {
+          updates.push({ ...update, courses: [] });
+        }
+        updates.at(-1)!.courses.push({ id: course, ...courseChange.parse(JSON.parse(payload)) });
+      }
+      const page = updates.slice(0, updatesPerPage);
+      return c.json({
+        updates: page,
+        next: updates.length > updatesPerPage ? page.at(-1)!.published : null,
+      });
+    },
+  )
   .post("/plans", async (c) => {
     if (!(await c.env.SHARES.limit({ key: c.req.header("CF-Connecting-IP") || "local" })).success) {
       return c.json(problem("limited", "Try again in one minute."), 429);

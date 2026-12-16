@@ -10,14 +10,18 @@ from urllib.error import HTTPError
 import pytest
 
 from catalog import importer, registrar, sync
-from catalog.importer import ROOT, digest, publish
-from catalog.sync import active, prepare, release, retry_delay
+from catalog.importer import ROOT, active, course_changes, digest, publish
+from catalog.sync import prepare, release, retry_delay
 
 
 def sample():
     return [
         {
             "id": str(i),
+            "code": str(i),
+            "title": "Course",
+            "us": 3,
+            "credits": 6,
             "rules": [{"fields": ["priority"]}],
             "sections": [
                 {
@@ -90,6 +94,64 @@ def test_retention_tracks_activation_order_per_term(db, stamp):
     assert db.execute("SELECT payload FROM plans WHERE id='share'").fetchone()[0] == "{}"
 
 
+def recorded(db):
+    rows = db.execute("SELECT * FROM changes WHERE term='test' ORDER BY published,course")
+    return [dict(row, payload=json.loads(row["payload"])) for row in rows]
+
+
+def moved(room="C"):
+    candidate = sample()
+    candidate[0]["sections"][0]["meetings"][0]["room"] = room
+    return candidate
+
+
+def test_history_records_each_activation_once(db, stamp):
+    a, b = sample(), moved()
+    for candidate in [b, b, a]:
+        publish("test", stamp, candidate, False)
+    rows = recorded(db)
+    assert [(r["previous"], r["version"]) for r in rows] == [
+        (digest(a), digest(b)),
+        (digest(b), digest(a)),
+    ]
+    side = {"code": "0", "title": "Course", "us": 3, "credits": 6}
+    before, after = (side | {"sections": c[0]["sections"]} for c in (a, b))
+    assert rows[0]["payload"] == {"before": before, "after": after}
+    assert rows[1]["payload"] == {"before": after, "after": before}
+    assert {r["stamp"] for r in rows} == {stamp}
+
+
+def test_history_ignores_noise(db, stamp):
+    candidate = sample()
+    candidate[0]["rules"][0] |= {"page": 2, "context": "moved"}
+    meetings = candidate[0]["sections"][0]["meetings"]
+    meetings[0] |= {"enrolled": 12, "room": "A - cap:40"}
+    meetings.reverse()
+    publish("test", stamp, candidate, False)
+    assert active("test", False)[0]["version"] == digest(candidate)
+    assert recorded(db) == []
+
+
+def test_incomplete_candidate_records_nothing(db, stamp):
+    with pytest.raises(RuntimeError, match="activation failed"):
+        publish("test", stamp, [*moved(), sample()[1]], False)
+    assert recorded(db) == []
+
+
+def test_course_changes():
+    before, after = sample()[:3], sample()[1:4]
+    after[0]["rules"][0]["fields"] = ["changed"]
+    after[1]["sections"].append({"id": "2L", "component": "L", "meetings": []})
+    changes = dict(course_changes(before, after))
+    assert list(changes) == ["0", "1", "2", "3"]
+    assert changes["0"]["after"] is None and changes["3"]["before"] is None
+    assert changes["0"]["before"]["sections"] == before[0]["sections"]
+    assert [changes["1"][k]["rules"] for k in ("before", "after")] == [["priority"], ["changed"]]
+    assert changes["1"]["after"]["sections"] == []
+    assert changes["2"]["before"]["sections"] == []
+    assert [s["id"] for s in changes["2"]["after"]["sections"]] == ["2L"]
+
+
 def test_download_spacing(tmp_path, monkeypatch):
     events = []
 
@@ -147,7 +209,7 @@ def test_order_and_generation_time_do_not_create_versions(apply, tmp_path):
     assert not (tmp_path / "changes.json").exists()
 
 
-def test_routine_update_and_concurrent_write(apply, tmp_path, stamp):
+def test_routine_update_and_concurrent_write(db, apply, tmp_path, stamp):
     candidate = sample()
     candidate[0]["sections"][0]["meetings"][0]["room"] = "O'Brien"
     state, saved = apply(candidate)
@@ -155,8 +217,9 @@ def test_routine_update_and_concurrent_write(apply, tmp_path, stamp):
     assert digest(saved) == digest(candidate)
     assert json.loads((tmp_path / "changes.json").read_text())["sections"]["modified"] == ["0 1L"]
     with pytest.raises(RuntimeError):
-        publish("test", stamp, sample(), False, expected=digest(sample()))
+        publish("test", stamp, sample(), False, baseline=(digest(sample()), sample()))
     assert active("test", False)[0]["version"] == digest(candidate)
+    assert [row["course"] for row in recorded(db)] == ["0"]
 
 
 def test_publish_registrar_changes_of_any_size(apply, tmp_path):

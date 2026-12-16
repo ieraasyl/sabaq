@@ -130,6 +130,23 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.deepEqual(await stored(), library);
+  const seen = await page.evaluate(() => localStorage.getItem("sabaq.seen")!);
+  await page.addInitScript(
+    ([plans, sections]) => {
+      localStorage.setItem("sabaq", plans);
+      localStorage.setItem("sabaq.seen", sections);
+    },
+    // The browser last saw this class an hour later than the catalog now lists it.
+    [JSON.stringify(initial), seen.replaceAll('"a":540,"b":600', '"a":600,"b":660')],
+  );
+  await page.reload();
+  const notice = page.getByRole("region", { name: "Plan changes" });
+  await notice.getByText(/Time: was Mon 10:00 to 11:00, now Mon 09:00 to 10:00/).waitFor();
+  assert.ok((await page.locator(".canvas").boundingBox())!.height > 300);
+  assert.equal(await page.locator(".event[data-changed]").count(), 2);
+  await button("Dismiss changes").click();
+  await notice.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".event[data-changed]").count(), 0);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

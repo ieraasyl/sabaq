@@ -44,10 +44,12 @@ function CalendarEvent({
   count,
   start,
   conflict,
+  changed,
   dragged,
   open,
   controls,
 }: {
+  changed: boolean;
   dragged: boolean;
   controls?: ReturnType<ReturnType<typeof useSectionSwitch>["controls"]>;
   meeting: Slot;
@@ -69,7 +71,11 @@ function CalendarEvent({
           conflict: Boolean(conflict),
         })}
         data-dragged={dragged || undefined}
-        aria-description={conflict || undefined}
+        data-changed={changed || undefined}
+        aria-description={
+          [changed && "Changed since you last checked", conflict].filter(Boolean).join("\n") ||
+          undefined
+        }
         onClick={() => open?.(m)}
         style={{
           top: "calc(var(--hour) * " + (m.a! / 60 - start) + ")",
@@ -118,7 +124,9 @@ export function Week({
   title,
   open,
   switcher,
+  changed,
 }: {
+  changed?: Set<string>;
   switcher?: Switcher;
   items: Array<Slot>;
   crop?: boolean;
@@ -207,6 +215,7 @@ export function Week({
                     count={count}
                     start={start}
                     conflict={conflict}
+                    changed={!m.preview && !!changed?.has(m.course + "/" + m.section)}
                     open={open}
                   />
                 );

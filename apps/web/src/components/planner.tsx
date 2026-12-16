@@ -2,21 +2,23 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Alert, AlertDescription, AlertAction } from "@/components/ui/alert";
 import { lazy, Suspense, useEffect, useState, useRef, useMemo } from "react";
 import { flushSync } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { choose, conflictsFor, slots } from "@sabaq/shared";
 import type { Course, Plan, Section } from "@sabaq/shared";
 import { Spinner } from "@/components/ui/spinner";
 import type { SectionRef } from "@sabaq/shared/scheduling";
 import { Crop, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { catalogQuery } from "@/lib/queries";
+import { catalogQuery, termsQuery } from "@/lib/queries";
 import { CalendarExport } from "./calendar-export";
 import { exportPng } from "@/lib/export";
 import { usePlans } from "@/hooks/use-plans";
+import { useSeenSections } from "@/hooks/use-seen-sections";
 import { CourseSidebar } from "./course-sidebar";
 import { PlannerHeader } from "./planner-header";
 import { CourseDetails } from "./course-details";
 import { Sections } from "./section-toolbar";
+import { PlanChanges } from "./plan-changes";
 import { PlanDialog } from "./plan-dialog";
 import type { Action } from "./plan-dialog";
 import { Week, gridBounds } from "./weekly-calendar";
@@ -66,6 +68,30 @@ export function Planner({ shared }: { shared?: Plan }) {
   const readonly = !!shared || !!session;
   const catalog = useQuery(catalogQuery(term));
   const all = catalog.data ?? [];
+  const queryClient = useQueryClient();
+  const { data: version } = useQuery({
+    ...termsQuery,
+    select: (terms) => terms.find((t) => t.term === term)?.version,
+  });
+  const versions = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (!version) {
+      return;
+    }
+    const known = versions.current.get(term);
+    versions.current.set(term, version);
+    if (known && known !== version) {
+      for (const key of ["catalog", "rules", "changes"]) {
+        void queryClient.invalidateQueries({ queryKey: [key, term] });
+      }
+    }
+  }, [queryClient, term, version]);
+  const { changes, dismiss } = useSeenSections({
+    plan,
+    plans: library.plans,
+    catalog: all,
+    enabled: !shared && library.available,
+  });
   const bounds = useMemo(
     () => gridBounds(catalog.data?.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
     [catalog.data],
@@ -235,6 +261,9 @@ export function Planner({ shared }: { shared?: Plan }) {
             ics={() => setExporting(true)}
           />
         )}
+        {!session && changes.length > 0 && (
+          <PlanChanges changes={changes} open={focusSection} dismiss={dismiss} />
+        )}
         {repair && (
           <div
             role="status"
@@ -313,6 +342,9 @@ export function Planner({ shared }: { shared?: Plan }) {
           <Week
             crop={crop}
             bounds={bounds}
+            changed={
+              session ? undefined : new Set(changes.map((c) => c.courseId + "/" + c.section.id))
+            }
             items={preview && !session ? slots(plan, all, preview) : selected}
             switcher={readonly ? undefined : { plan, catalog: all, replace }}
             open={(m) => focusSection(m.course, m.section)}

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { termsQuery } from "@/lib/queries";
 import { useMemo, useState } from "react";
 import { CalendarDays, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
@@ -49,17 +49,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 function CatalogStatus({ term }: { term: string }) {
-  const { data } = useQuery({
-    queryKey: ["terms"],
-    refetchInterval: 5 * 60_000,
-    queryFn: async () => {
-      const response = await api.terms.$get();
-      if (!response.ok) {
-        throw Error("Unable to load catalog dates");
-      }
-      return response.json();
-    },
-  });
+  const { data } = useQuery(termsQuery);
   const info = data?.find((item) => item.term === term);
   if (!info || !Number.isFinite(Date.parse(info.stamp))) {
     return null;
@@ -81,14 +71,20 @@ function CatalogStatus({ term }: { term: string }) {
           </a>
         </>
       )}
-      <span>
-        Updated <time dateTime={info.stamp}>{dateFormat.format(new Date(info.stamp))}</time>
-      </span>
+      {info.changed && (
+        <span>
+          Last change synced{" "}
+          <time dateTime={info.changed}>{dateFormat.format(new Date(info.changed))}</time>
+        </span>
+      )}
       {info.checked && (
         <span>
           Checked <time dateTime={info.checked}>{dateFormat.format(new Date(info.checked))}</time>
         </span>
       )}
+      <a className="w-fit underline-offset-4 hover:underline" href="/changes">
+        See changes
+      </a>
     </SidebarFooter>
   );
 }
