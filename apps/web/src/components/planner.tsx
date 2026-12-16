@@ -14,6 +14,7 @@ import { catalogQuery, termsQuery } from "@/lib/queries";
 import { CalendarExport } from "./calendar-export";
 import { exportPng } from "@/lib/export";
 import { usePlans } from "@/hooks/use-plans";
+import { usePriorities } from "@/hooks/use-priorities";
 import { useSeenSections } from "@/hooks/use-seen-sections";
 import { CourseSidebar } from "./course-sidebar";
 import { PlannerHeader } from "./planner-header";
@@ -97,6 +98,7 @@ export function Planner({ shared }: { shared?: Plan }) {
     catalog: all,
     enabled: !shared && library.available,
   });
+  const priorities = usePriorities(plan, library.plans, all, !shared && library.available);
   const bounds = useMemo(
     () => gridBounds(catalog.data?.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
     [catalog.data],
@@ -191,6 +193,8 @@ export function Planner({ shared }: { shared?: Plan }) {
       style={{ "--sidebar-width": "19rem" } as React.CSSProperties}
     >
       <CourseSidebar
+        key={term}
+        priorities={priorities}
         term={term}
         catalog={all}
         chosen={chosen}
@@ -275,6 +279,24 @@ export function Planner({ shared }: { shared?: Plan }) {
             ics={() => setExporting(true)}
           />
         )}
+        {!session && priorities.changes.length > 0 && (
+          <section
+            aria-label="Priority changes"
+            className="flex max-h-[22dvh] shrink-0 flex-wrap items-start justify-between gap-3 overflow-y-auto border-b px-4 py-2 text-sm"
+          >
+            <div role="status">
+              <strong>Registration priorities changed</strong>
+              {priorities.changes.map((change) => (
+                <p key={change.id}>
+                  {change.code} changed from {change.before} to {change.after}
+                </p>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" onClick={priorities.dismiss}>
+              Dismiss priority changes
+            </Button>
+          </section>
+        )}
         {!session && changes.length > 0 && (
           <PlanChanges changes={changes} open={focusSection} dismiss={dismiss} />
         )}
@@ -321,7 +343,13 @@ export function Planner({ shared }: { shared?: Plan }) {
           {current ? (
             <Sections
               key={active + "/" + current.id}
-              details={<CourseDetails current={current} term={term} />}
+              details={
+                <CourseDetails
+                  priority={priorities.results.get(current.id)}
+                  current={current}
+                  term={term}
+                />
+              }
               course={current}
               ids={expandedCourse.item.sections}
               selected={selected}

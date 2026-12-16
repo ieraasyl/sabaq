@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./priorities": "./priorities.ts",
     "./changes": "./changes.ts",
     "./scheduling": "./scheduling.ts"
   },

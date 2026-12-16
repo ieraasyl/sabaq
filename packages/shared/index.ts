@@ -16,6 +16,7 @@ export type Course = {
   code: string;
   title: string;
   credits: number;
+  priorities?: Array<string>;
   us: number;
   sections: Array<Section>;
 };

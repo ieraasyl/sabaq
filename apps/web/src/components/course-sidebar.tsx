@@ -1,3 +1,5 @@
+import { PriorityControls } from "./priority-controls";
+import type { Priorities } from "@/hooks/use-priorities";
 import { useQuery } from "@tanstack/react-query";
 import { termsQuery } from "@/lib/queries";
 import { useMemo, useState } from "react";
@@ -90,6 +92,7 @@ function CatalogStatus({ term }: { term: string }) {
 }
 
 export function CourseSidebar({
+  priorities,
   term,
   catalog,
   chosen,
@@ -100,6 +103,7 @@ export function CourseSidebar({
   open,
   remove,
 }: {
+  priorities: Priorities;
   term: string;
   catalog: Array<Course>;
   chosen: Array<{ item: Plan["courses"][number]; c: Course | undefined }>;
@@ -110,6 +114,9 @@ export function CourseSidebar({
   open: (id: string, section?: string) => void;
   remove: (id: string) => void;
 }) {
+  const [selected, setSelected] = useState<Array<string>>([]);
+  const [browse, setBrowse] = useState(false);
+  const { results: matches } = priorities;
   const [q, setQuery] = useState("");
   const [limit, setLimit] = useState(pageSize);
   function query(value: string) {
@@ -118,8 +125,15 @@ export function CourseSidebar({
   }
   const { isMobile, open: sidebarOpen, setOpenMobile } = useSidebar();
   const results = useMemo(
-    () => (q.trim() ? catalog.filter((c) => search(c, q)) : []),
-    [catalog, q],
+    () =>
+      q.trim() || selected.length
+        ? catalog.filter(
+            (c) =>
+              (!selected.length || selected.includes(matches.get(c.id)?.label ?? "")) &&
+              (!q.trim() || search(c, q)),
+          )
+        : [],
+    [catalog, q, selected, matches],
   );
   const visible = results.slice(0, limit);
   function loadMore() {
@@ -129,6 +143,7 @@ export function CourseSidebar({
   }
   function navigate(id: string, section?: string) {
     query("");
+    setBrowse(false);
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -156,8 +171,9 @@ export function CourseSidebar({
               autoHighlight
               value={null}
               query={q}
-              open={!!q.trim()}
+              open={!!q.trim() || (browse && !!selected.length)}
               onOpenChange={(next) => {
+                setBrowse(next);
                 if (!next) {
                   query("");
                 }
@@ -176,7 +192,13 @@ export function CourseSidebar({
             >
               <ComboboxInput
                 aria-label="Search courses"
-                placeholder="Course, code or instructor"
+                onFocus={() => setBrowse(true)}
+                onClick={() => setBrowse(true)}
+                placeholder={
+                  selected.length
+                    ? "Search " + results.length + " filtered courses"
+                    : "Course, code or instructor"
+                }
                 showTrigger={false}
                 showClear={!!q}
               >
@@ -185,7 +207,9 @@ export function CourseSidebar({
                 </InputGroupAddon>
               </ComboboxInput>
               <ComboboxContent>
-                <ComboboxEmpty>No courses found</ComboboxEmpty>
+                {!results.length && (
+                  <ComboboxEmpty className="flex">No courses found</ComboboxEmpty>
+                )}
                 <ComboboxList
                   onScroll={({ currentTarget: list }) => {
                     if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) {
@@ -208,25 +232,42 @@ export function CourseSidebar({
                               <span className="ml-auto text-xs text-muted-foreground">In plan</span>
                             )}
                           </div>
+                          {matches.has(c.id) && (
+                            <Badge variant="outline" title={matches.get(c.id)?.explanation}>
+                              {matches.get(c.id)?.label}
+                            </Badge>
+                          )}
                           <span className="text-xs font-normal text-muted-foreground">
                             {c.title}
                           </span>
                         </div>
                       </ComboboxItem>
-                      {instructorMatches(c, q).map((s) => (
-                        <ComboboxItem key={s.id} value={c.id + "/" + s.id}>
-                          {s.id} /{" "}
-                          {[...new Set(s.meetings.map((m) => instructorLabel(m.faculty)))].join(
-                            ", ",
-                          )}
-                        </ComboboxItem>
-                      ))}
+                      {q.trim() &&
+                        instructorMatches(c, q).map((s) => (
+                          <ComboboxItem key={s.id} value={c.id + "/" + s.id}>
+                            {s.id} /{" "}
+                            {[...new Set(s.meetings.map((m) => instructorLabel(m.faculty)))].join(
+                              ", ",
+                            )}
+                          </ComboboxItem>
+                        ))}
                     </div>
                   ))}
                 </ComboboxList>
               </ComboboxContent>
             </Combobox>
           </div>
+        )}
+        {!readonly && (
+          <PriorityControls
+            priorities={priorities}
+            selected={selected}
+            apply={(values) => {
+              setSelected(values);
+              query("");
+              setBrowse(false);
+            }}
+          />
         )}
       </SidebarHeader>
       <Separator />
@@ -273,7 +314,17 @@ export function CourseSidebar({
                   onClick={() => navigate(current === item.id ? "" : item.id)}
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">
-                    <b className="truncate">{c?.code ?? item.id}</b>
+                    <span className="flex items-center gap-1">
+                      <b className="truncate">{c?.code ?? item.id}</b>
+                      {c && matches.has(c.id) && (
+                        <span
+                          className="truncate text-xs text-muted-foreground"
+                          title={matches.get(c.id)?.explanation}
+                        >
+                          {matches.get(c.id)?.label}
+                        </span>
+                      )}
+                    </span>
                     <span className="truncate text-xs text-muted-foreground">
                       {!c
                         ? "Unavailable course"

@@ -11,12 +11,21 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import type { PriorityMatch } from "@sabaq/shared/priorities";
 import type { Course } from "@sabaq/shared";
 import { commonLabel, dateRange } from "@/lib/format";
 import { MeetingDetails } from "./meeting-details";
 const RegistrationRules = lazy(() => import("./registration-rules"));
 
-export function CourseDetails({ current, term }: { current: Course; term: string }) {
+export function CourseDetails({
+  current,
+  term,
+  priority,
+}: {
+  priority?: PriorityMatch;
+  current: Course;
+  term: string;
+}) {
   const dates = commonLabel(
     current.sections.flatMap((section) => section.meetings),
     dateRange,
@@ -62,6 +71,15 @@ export function CourseDetails({ current, term }: { current: Course; term: string
             <MeetingDetails sections={current.sections} showDates={!dates} />
           </TabsContent>
           <TabsContent value="rules" className="min-h-0 flex-auto overflow-y-auto">
+            {priority && (
+              <div className="mb-3 grid gap-1 rounded-lg border p-3 text-sm">
+                <strong>My priority / {priority.label}</strong>
+                <p>{priority.explanation}</p>
+                <p className="text-xs text-muted-foreground">
+                  Check requirements and available seats separately with the registrar.
+                </p>
+              </div>
+            )}
             <Suspense fallback={<Spinner aria-label="Loading rules" />}>
               <RegistrationRules term={term} id={current.id} />
             </Suspense>

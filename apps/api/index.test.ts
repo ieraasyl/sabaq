@@ -105,11 +105,17 @@ test("adds current enrollment to the catalog", async () => {
   )
     .bind(JSON.stringify({ "ANT110/1L": 23 }))
     .run();
-  await env.DB.prepare("INSERT INTO courses VALUES ('seats','v','ANT110',?,'[]')")
-    .bind(JSON.stringify({ id: "ANT110", sections: [openSection("1L"), openSection("2L")] }))
+  await env.DB.prepare("INSERT INTO courses VALUES ('seats','v','ANT110',?,?)")
+    .bind(
+      JSON.stringify({ id: "ANT110", sections: [openSection("1L"), openSection("2L")] }),
+      JSON.stringify([{ fields: ["Math", "", "", "SoE", "", "SSH", ""] }]),
+    )
     .run();
   const response = await exports.default.fetch("https://example.org/api/catalog/seats");
   const [course] =
-    await response.json<Array<{ sections: Array<ReturnType<typeof openSection>> }>>();
+    await response.json<
+      Array<{ priorities: Array<string>; sections: Array<ReturnType<typeof openSection>> }>
+    >();
+  expect(course.priorities).toEqual(["SoE", "", "SSH", ""]);
   expect(course.sections.map((s) => s.meetings[0].enrolled)).toEqual([23, 0]);
 });

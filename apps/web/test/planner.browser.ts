@@ -18,6 +18,7 @@ async function center(el: Locator) {
 
 const term = "spring-2027";
 const course = {
+  priorities: ["Computer Science", "SSH", "", ""],
   code: "ANT 110",
   id: "ANT110",
   title: "Anthropology",
@@ -40,13 +41,27 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, hasTouch: true });
   const errors: Array<string> = [];
+  const economics = {
+    ...course,
+    id: "ECON120",
+    code: "ECON 120",
+    title: "Economics",
+    priorities: ["SoE", "", "Business Administration (UG), SCAI, SoM", ""],
+  };
+  let includeEconomics = false;
   page.on("pageerror", (e) => errors.push(e.message));
   page.setDefaultTimeout(5000);
   // Serve the built app and its worker without a dev server or a database.
   await page.route("**/*", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith("/api/")) {
-      return route.fulfill({ json: path.startsWith("/api/catalog/") ? [course] : [] });
+      const catalog = includeEconomics ? [course, economics] : [course];
+      const json = path.startsWith("/api/catalog/")
+        ? catalog
+        : path.endsWith("/ECON120")
+          ? [{ page: 1, fields: ["", "", "", ...economics.priorities] }]
+          : [];
+      return route.fulfill({ json });
     }
     const asset = path === "/" ? "index.html" : path.slice(1);
     return route.fulfill({ path: fileURLToPath(new URL("../dist/" + asset, import.meta.url)) });
@@ -164,6 +179,47 @@ try {
   await button("Dismiss changes").click();
   await notice.waitFor({ state: "detached" });
   assert.equal(await page.locator(".event[data-changed]").count(), 0);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await button("Registration priority").click();
+  await page.getByLabel("School", { exact: true }).selectOption("SCAI");
+  await page.getByLabel("Primary program").selectOption("Computer Science");
+  await page.getByLabel("Year of study").selectOption("3");
+  await button("Show priorities").click();
+  await page.getByRole("checkbox", { name: /Priority 1/ }).check();
+  await button("Apply filter").click();
+  const search = page.getByRole("combobox", { name: "Search courses" });
+  await search.click();
+  await page.getByRole("option", { name: /ANT 110.*P1/ }).waitFor();
+  await search.fill("not a course");
+  await page.getByText("No courses found").waitFor();
+  await search.press("Escape");
+  await button("Clear priority filter").click();
+  course.priorities = ["SSH", "Computer Science", "", ""];
+  await page.reload();
+  await page.getByText("ANT 110 changed from P1 to P2").waitFor();
+  await button("Dismiss priority changes").click();
+  await page.reload();
+  includeEconomics = true;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await button("Toggle Sidebar").first().tap();
+  await button("Registration priority").tap();
+  await page.getByRole("checkbox", { name: /Priority 2/ }).check();
+  await page.getByRole("checkbox", { name: /Priority 3/ }).check();
+  await button("Apply filter").tap();
+  await search.tap();
+  await page.getByRole("option", { name: /ANT 110.*P2/ }).waitFor();
+  await page.getByRole("option", { name: /ECON 120.*P3/ }).tap();
+  await button("Course details").tap();
+  await page.getByRole("tab", { name: "Registration rules" }).tap();
+  await page.getByText("My priority / P3").waitFor();
+  await page.getByText("NU requirements report, page 1").waitFor();
+  await page.keyboard.press("Escape");
+  await button("Toggle Sidebar").first().tap();
+  await button("My details").tap();
+  assert.equal(await page.getByText("ANT 110 changed from P1 to P2").count(), 0);
+  await button("Remove details").click();
+  await page.waitForFunction(() => !localStorage.getItem("sabaq.priorities.spring-2027"));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

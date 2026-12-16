@@ -22,3 +22,33 @@ test("blank fields are omitted without renumbering priorities", () => {
   expect(view.getByText("Priority 2")).toBeTruthy();
   expect(view.queryByText(/School|PDF p\./)).toBeNull();
 });
+
+test("permission instructions are never presented as a first priority group", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const term = "spring-2027";
+  client.setQueryData(
+    ["rules", term, "ANT400"],
+    [
+      {
+        page: 18,
+        fields: [
+          "",
+          "",
+          "",
+          "Instructor's Permission Required. Registration through Add Course form only!",
+          "",
+          "",
+          "",
+        ],
+      },
+    ],
+  );
+  const view = render(
+    <QueryClientProvider client={client}>
+      <RegistrationRules term={term} id="ANT400" />
+    </QueryClientProvider>,
+  );
+  expect(view.getByText("Permission required")).toBeTruthy();
+  expect(view.queryByText("Priority 1")).toBeNull();
+  expect(view.getByText(/page 18/)).toBeTruthy();
+});

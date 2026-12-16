@@ -9,19 +9,12 @@ The [importer](../apps/catalog/src/catalog/importer.py) verifies the three sourc
 3. Update the [schedule](../packages/shared/schedule.ts), including breaks and holidays from the registrar academic calendar, [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../apps/catalog/tests) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
 4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a verified baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments) before running `vp run import:prod spring-2027`.
 
-## Review scheduling assumptions
-
-Run `uv run --project apps/catalog --locked python -m catalog.diagnostics spring-2027` to inspect component patterns, duplicate meeting times, untimed sections and overlaps before publishing a new catalog. Substitute the term slug for other terms. This report reads local registrar files only.
-
-Review courses with no conflict-free combination and unusually large numbers of choices. Matching section numbers or seat totals alone cannot establish which components the registrar requires students to take together.
-
 ## Verify changes
 
-Run `vp run ready` for all checks and builds, or `vp run check:python` for Ruff, ty and the offline pytest suite. With `vp run dev` running, use a second terminal for the catalog integration test. The integration test imports the catalog twice and creates a local share.
-
-```sh
-vp run test:catalog
-```
+- Run `vp run ready` for checks and builds or `vp run check:python` for Ruff, ty and offline pytest tests.
+- With `vp run dev` running, run `vp run test:catalog` in another terminal. It imports the local catalog twice and creates a local share.
+- Run `vp run check:priorities` to test every supported profile against the checked-in term. Review unfamiliar groups in the requirements PDF before updating the [matcher](../packages/shared/priorities.ts) and its [tests](../packages/shared/priorities.test.ts). Keep uncertain matches marked **Needs review**.
+- Run `uv run --project apps/catalog --locked python -m catalog.diagnostics spring-2027` to inspect component patterns, duplicate times, untimed sections and overlaps. Review courses with no conflict-free combination or unusually many choices. Section numbers and seat totals alone cannot establish which components must be taken together.
 
 Run `vp run sync:local` to download fresh reports and update local D1. If it fails, inspect the files under the printed temporary directory.
 
@@ -29,7 +22,7 @@ Run `vp run sync spring-2027 --term-id 826` to compare fresh registrar reports w
 
 The Spring 2027 workbook reports corruption, so the importer opens it in tolerant mode. It expands combined weekdays, carries section details onto PDF continuation rows and compares complete meetings including duplicate counts. Each scheduled course must match one requirements record. Course IDs use the first normalized alias. Section IDs use the full section code.
 
-The checked-in snapshot has 430 offerings and 1,607 meetings, including 52 online meetings and 13 meetings from continuation rows. Five courses appear only in the requirements PDF. They are BIOL 392 (page 3), BIOL 470 and BIOL 488 (page 4), WCS 362 (page 8) and CSCI 437 (page 32). Registration priorities are advisory. `R` means Thursday. Room capacity and enrollment limits are separate.
+The checked-in snapshot has 430 offerings and 1,607 meetings, including 52 online meetings and 13 meetings from continuation rows. Five courses appear only in the requirements PDF. They are BIOL 392 (page 3), BIOL 470 and BIOL 488 (page 4), WCS 362 (page 8) and CSCI 437 (page 32). The [NU advising FAQ](https://aao.nu.edu.kz/faq) treats blank priorities as open to all. Preserve all four columns, including gaps between tiers. `R` means Thursday. Room capacity and enrollment limits are separate.
 
 ## Automatic checks
 

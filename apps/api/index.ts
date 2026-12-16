@@ -41,14 +41,27 @@ const app = new Hono<{ Bindings: Bindings }>()
   )
   .get("/catalog/:term", async (c) => {
     const term = c.req.param("term");
-    const [rows, terms] = await c.env.DB.batch<{ details: string; enrollment: string | null }>([
-      c.env.DB.prepare("SELECT details" + active + " ORDER BY id").bind(term),
+    const [rows, terms] = await c.env.DB.batch<{
+      details: string;
+      priorities: string | null;
+      enrollment: string | null;
+    }>([
+      c.env.DB.prepare(
+        `SELECT details, CASE WHEN json_array_length(rules)=1 AND json_array_length(rules,'$[0].fields')=7
+          THEN json_extract(rules,'$[0].fields[3]','$[0].fields[4]','$[0].fields[5]','$[0].fields[6]')
+          END AS priorities` +
+          active +
+          " ORDER BY id",
+      ).bind(term),
       c.env.DB.prepare("SELECT enrollment FROM terms WHERE term=?").bind(term),
     ]);
     const enrolled = JSON.parse(terms.results[0]?.enrollment ?? "{}") as Record<string, number>;
     return c.json(
       rows.results.map((r) => {
         const course = JSON.parse(r.details) as Course;
+        if (r.priorities) {
+          course.priorities = JSON.parse(r.priorities) as Array<string>;
+        }
         for (const section of course.sections) {
           const count = enrolled[course.id + "/" + section.id];
           for (const meeting of count === undefined ? [] : section.meetings) {
