@@ -130,6 +130,23 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.deepEqual(await stored(), library);
+  for (const width of [320, 390, 800, 900]) {
+    await page.setViewportSize({ width, height: 844 });
+    // Crossing the phone breakpoint takes a frame. A header that keeps wrapping times out.
+    await page.waitForFunction(
+      () => document.querySelector(".planner-header")!.getBoundingClientRect().height < 60,
+    );
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("More").tap();
+  await page.getByRole("menuitemradio", { name: "dark" }).tap();
+  await page.locator("html.dark").waitFor();
+  await page.keyboard.press("Escape");
+  await button("More").tap();
+  await page.getByRole("menuitem", { name: "Generate schedules" }).tap();
+  await page.getByRole("dialog").getByText("Generate schedules").first().waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator('button[aria-label="More"]:focus').waitFor();
   const seen = await page.evaluate(() => localStorage.getItem("sabaq.seen")!);
   await page.addInitScript(
     ([plans, sections]) => {

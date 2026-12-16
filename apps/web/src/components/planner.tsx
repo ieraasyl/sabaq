@@ -7,7 +7,7 @@ import { choose, conflictsFor, slots } from "@sabaq/shared";
 import type { Course, Plan, Section } from "@sabaq/shared";
 import { Spinner } from "@/components/ui/spinner";
 import type { SectionRef } from "@sabaq/shared/scheduling";
-import { Crop, X } from "lucide-react";
+import { Crop, WandSparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { catalogQuery, termsQuery } from "@/lib/queries";
 import { CalendarExport } from "./calendar-export";
@@ -102,11 +102,16 @@ export function Planner({ shared }: { shared?: Plan }) {
     ({ item, c }) => !c || item.sections.some((id) => !c.sections.some((s) => s.id === id)),
   );
   const generateButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   useEffect(() => {
     if (!session && !action && restoreFocus.current) {
       restoreFocus.current = false;
       generateButton.current?.focus();
+      // Narrow layouts hide the button and offer the action in the header menu.
+      if (document.activeElement !== generateButton.current) {
+        menuButton.current?.focus();
+      }
     }
   }, [session, action]);
 
@@ -170,6 +175,8 @@ export function Planner({ shared }: { shared?: Plan }) {
   }
   const expandedCourse = chosen.find(({ item }) => item.id === expanded);
   const current = expandedCourse?.c;
+
+  const canGenerate = !readonly && courses.length > 0 && !!catalog.data;
 
   return (
     <SidebarProvider
@@ -251,8 +258,8 @@ export function Planner({ shared }: { shared?: Plan }) {
           </Suspense>
         ) : (
           <PlannerHeader
-            generateButton={generateButton}
-            generate={!shared && courses.length && catalog.data ? () => generate() : undefined}
+            menuButton={menuButton}
+            generate={canGenerate ? () => generate() : undefined}
             library={library}
             shared={!!shared}
             ask={ask}
@@ -325,6 +332,19 @@ export function Planner({ shared }: { shared?: Plan }) {
             <div className="flex-1 text-sm text-muted-foreground">
               {courses.length ? "Select a course to see sections" : "Add a course to see sections"}
             </div>
+          )}
+          {canGenerate && (
+            <Button
+              ref={generateButton}
+              size="sm"
+              variant="outline"
+              title="Generate schedules"
+              className="@max-3xl:size-8 @max-3xl:p-0 @max-2xl:hidden"
+              onClick={() => generate()}
+            >
+              <WandSparkles />
+              <span className="@max-3xl:sr-only">Generate schedules</span>
+            </Button>
           )}
           <Button
             size="sm"

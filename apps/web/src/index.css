@@ -183,6 +183,18 @@ html.dark {
   outline-offset: 1px;
 }
 
+/* Fingers get a taller target than the button they see. */
+@media (pointer: coarse) {
+  .planner-header button {
+    position: relative;
+  }
+  .planner-header button::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+}
+
 /* The week uses a shared time scale for every column and every preview. */
 .canvas {
   flex: 1;

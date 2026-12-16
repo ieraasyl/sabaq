@@ -44,13 +44,13 @@ export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string
     <>
       <Button
         size="sm"
-        className="@max-md:size-8 @max-md:p-0"
+        className="@max-2xl:size-8 @max-2xl:p-0"
         title="Share"
         onClick={share}
         disabled={mutation.isPending}
       >
-        <Share2 data-icon="inline-start" />
-        <span className="@max-md:sr-only">Share</span>
+        <Share2 />
+        <span className="@max-2xl:sr-only">Share</span>
       </Button>
       <Dialog
         open={!!shareUrl}
