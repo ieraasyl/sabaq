@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { catalogQuery, sharedPlanQuery } from "@/lib/queries";
+import { catalogQuery } from "@/lib/catalog";
+import { sharedPlanQuery } from "@/lib/queries";
 import { Planner } from "@/components/planner";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";

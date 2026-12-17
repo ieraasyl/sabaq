@@ -23,5 +23,7 @@
   "triggers": { "crons": ["12 2 * * *", "37 * * * *"] },
   "ratelimits": [
     { "name": "SHARES", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } },
+    // Backstop for everyone behind one address, such as the campus network.
+    { "name": "SHARES_NETWORK", "namespace_id": "1002", "simple": { "limit": 150, "period": 60 } },
   ],
 }

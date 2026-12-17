@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { SectionRef } from "@sabaq/shared/scheduling";
 import { Crop, WandSparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { catalogQuery, termsQuery } from "@/lib/queries";
+import { catalogQuery } from "@/lib/catalog";
 import { CalendarExport } from "./calendar-export";
 import { exportPng } from "@/lib/export";
 import { usePlans } from "@/hooks/use-plans";
@@ -69,29 +69,19 @@ export function Planner({ shared }: { shared?: Plan }) {
   const { courses } = displayed;
   const readonly = !!shared || !!session;
   const catalog = useQuery(catalogQuery(term));
-  const all = catalog.data ?? [];
+  const all = catalog.data?.courses ?? [];
   const queryClient = useQueryClient();
-  const { data: info } = useQuery({
-    ...termsQuery,
-    select: (terms) => terms.find((t) => t.term === term),
-  });
-  const version = info?.version;
-  const checked = info?.checked;
-  const synced = useRef(new Map<string, { version: string; checked?: string | null }>());
+  const version = catalog.data?.info?.version;
+  const lastVersion = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!version) {
-      return;
+    const prior = lastVersion.current;
+    lastVersion.current = version;
+    if (prior && version && prior !== version) {
+      for (const key of ["rules", "changes"]) {
+        void queryClient.invalidateQueries({ queryKey: [key, term] });
+      }
     }
-    const known = synced.current.get(term);
-    synced.current.set(term, { version, checked });
-    if (!known || (known.version === version && known.checked === checked)) {
-      return;
-    }
-    // Every check can bring new enrollment. Only a new version changes rules or history.
-    for (const key of known.version === version ? ["catalog"] : ["catalog", "rules", "changes"]) {
-      void queryClient.invalidateQueries({ queryKey: [key, term] });
-    }
-  }, [queryClient, term, version, checked]);
+  }, [queryClient, term, version]);
   const { changes, dismiss } = useSeenSections({
     plan,
     plans: library.plans,
@@ -100,8 +90,9 @@ export function Planner({ shared }: { shared?: Plan }) {
   });
   const priorities = usePriorities(plan, library.plans, all, !shared && library.available);
   const bounds = useMemo(
-    () => gridBounds(catalog.data?.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
-    [catalog.data],
+    () =>
+      gridBounds(catalog.data?.courses.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
+    [catalog.data?.courses],
   );
   const chosen = courses.map((item) => ({ item, c: all.find((c) => c.id === item.id) }));
   const selected = slots(displayed, all);
@@ -195,7 +186,8 @@ export function Planner({ shared }: { shared?: Plan }) {
       <CourseSidebar
         key={term}
         priorities={priorities}
-        term={term}
+        info={catalog.data?.info}
+        failed={catalog.isRefetchError}
         catalog={all}
         chosen={chosen}
         current={expanded}
@@ -346,6 +338,7 @@ export function Planner({ shared }: { shared?: Plan }) {
               details={
                 <CourseDetails
                   priority={priorities.results.get(current.id)}
+                  rules={catalog.data?.rules?.[current.id]}
                   current={current}
                   term={term}
                 />

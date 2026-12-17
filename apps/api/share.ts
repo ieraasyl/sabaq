@@ -62,7 +62,11 @@ export async function share(request: Request, env: Bindings, ctx: ExecutionConte
   if (!svg) {
     return asset("/og.png");
   }
-  const bytes = await png(svg);
+  // A recoverable renderer failure should still leave a usable social card.
+  const bytes = await png(svg).catch(() => null);
+  if (!bytes) {
+    return asset("/og.png");
+  }
   ctx.waitUntil(
     cache.put(
       key.href,

@@ -12,18 +12,20 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { PriorityMatch } from "@sabaq/shared/priorities";
-import type { Course } from "@sabaq/shared";
+import type { Course, Rule } from "@sabaq/shared";
 import { commonLabel, dateRange } from "@/lib/format";
 import { MeetingDetails } from "./meeting-details";
 const RegistrationRules = lazy(() => import("./registration-rules"));
 
 export function CourseDetails({
   current,
+  rules,
   term,
   priority,
 }: {
   priority?: PriorityMatch;
   current: Course;
+  rules?: Array<Rule>;
   term: string;
 }) {
   const dates = commonLabel(
@@ -81,7 +83,7 @@ export function CourseDetails({
               </div>
             )}
             <Suspense fallback={<Spinner aria-label="Loading rules" />}>
-              <RegistrationRules term={term} id={current.id} />
+              <RegistrationRules provided={rules} term={term} id={current.id} />
             </Suspense>
           </TabsContent>
         </Tabs>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { catalogQuery } from "@/lib/queries";
+import { catalogQuery } from "@/lib/catalog";
 import { Planner } from "@/components/planner";
 import { restore, initial } from "@/lib/storage";
 export const Route = createFileRoute("/")({

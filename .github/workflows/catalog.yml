@@ -41,6 +41,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: vp run sync:prod "$TERM_SLUG" --release "$RUNNER_TEMP/snapshot"
+      - name: Publish public catalog assets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            vp run catalog:deploy && exit 0
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 30
+          done
       - name: Archive changed snapshot
         if: always() && steps.release.outputs.changed == 'true'
         uses: actions/upload-artifact@v4

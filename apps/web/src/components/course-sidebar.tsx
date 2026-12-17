@@ -1,7 +1,6 @@
 import { PriorityControls } from "./priority-controls";
 import type { Priorities } from "@/hooks/use-priorities";
-import { useQuery } from "@tanstack/react-query";
-import { termsQuery } from "@/lib/queries";
+import type { CatalogInfo } from "@/lib/catalog";
 import { useMemo, useState } from "react";
 import { CalendarDays, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
@@ -50,18 +49,18 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Almaty",
 });
 
-function CatalogStatus({ term }: { term: string }) {
-  const { data } = useQuery(termsQuery);
-  const info = data?.find((item) => item.term === term);
+function CatalogStatus({ info, failed }: { info?: CatalogInfo; failed: boolean }) {
   if (!info || !Number.isFinite(Date.parse(info.stamp))) {
     return null;
   }
   return (
     <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
-      {info.delayed && (
+      {(failed || info.delayed) && (
         <>
           <p role="status" className="font-medium text-warning">
-            Schedule verification delayed
+            {failed
+              ? "Catalog refresh failed. Showing the last available schedule."
+              : "Schedule verification delayed"}
           </p>
           <a
             className="w-fit underline-offset-4 hover:underline"
@@ -93,7 +92,8 @@ function CatalogStatus({ term }: { term: string }) {
 
 export function CourseSidebar({
   priorities,
-  term,
+  info,
+  failed,
   catalog,
   chosen,
   current,
@@ -104,7 +104,8 @@ export function CourseSidebar({
   remove,
 }: {
   priorities: Priorities;
-  term: string;
+  info?: CatalogInfo;
+  failed: boolean;
   catalog: Array<Course>;
   chosen: Array<{ item: Plan["courses"][number]; c: Course | undefined }>;
   current: string;
@@ -353,7 +354,7 @@ export function CourseSidebar({
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <CatalogStatus term={term} />
+      <CatalogStatus info={info} failed={failed} />
     </Sidebar>
   );
 }

@@ -11,6 +11,10 @@ import type { CatalogUpdate } from "@sabaq/shared/changes";
 const problem = (code: Problem["code"], message: string): Problem => ({ code, message });
 const active = " FROM courses JOIN terms USING(term,version) WHERE term=?";
 const updatesPerPage = 20;
+// Allow for expiry deletes, catalog publication and 90 days of retained payloads.
+const dailyShares = 6000;
+const dailyPayloadBytes = 3_000_000;
+const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
 const invalid = problem("invalid", "Check the term, courses and selected sections.");
 const app = new Hono<{ Bindings: Bindings }>()
   .basePath("/api")
@@ -87,27 +91,36 @@ const app = new Hono<{ Bindings: Bindings }>()
       const { results } = await c.env.DB.prepare(
         `SELECT course,version,previous,stamp,published,payload FROM changes
       WHERE term=?1 AND published IN (SELECT DISTINCT published FROM changes
-        WHERE term=?1 AND (?2='' OR published<?2) ORDER BY published DESC LIMIT ?3)
+        WHERE term=?1 AND published<?2 ORDER BY published DESC LIMIT ?3)
       ORDER BY published DESC,course`,
       )
-        .bind(term, c.req.valid("query").before, updatesPerPage + 1)
+        // "~" sorts after every timestamp, so the first page uses the same index range.
+        .bind(term, c.req.valid("query").before || "~", updatesPerPage + 1)
         .all<Omit<CatalogUpdate, "courses"> & { course: string; payload: string }>();
       const updates: Array<CatalogUpdate> = [];
+      let next: string | null = null;
       for (const { course, payload, ...update } of results) {
-        if (updates.at(-1)?.published !== update.published) {
+        const last = updates.at(-1)?.published;
+        if (last !== update.published) {
+          if (last && updates.length === updatesPerPage) {
+            next = last;
+            break;
+          }
           updates.push({ ...update, courses: [] });
         }
         updates.at(-1)!.courses.push({ id: course, ...courseChange.parse(JSON.parse(payload)) });
       }
-      const page = updates.slice(0, updatesPerPage);
-      return c.json({
-        updates: page,
-        next: updates.length > updatesPerPage ? page.at(-1)!.published : null,
-      });
+      return c.json({ updates, next });
     },
   )
   .post("/plans", async (c) => {
-    if (!(await c.env.SHARES.limit({ key: c.req.header("CF-Connecting-IP") || "local" })).success) {
+    const ip = c.req.header("CF-Connecting-IP") || "local";
+    const client = c.req.header("X-Sabaq-Client")?.toLowerCase() ?? "";
+    // Check the client first so that one blocked browser cannot use up the shared network limit.
+    if (
+      !(await c.env.SHARES.limit({ key: uuid.test(client) ? client : ip })).success ||
+      !(await c.env.SHARES_NETWORK.limit({ key: ip })).success
+    ) {
       return c.json(problem("limited", "Try again in one minute."), 429);
     }
     const parsed = snapshot.safeParse(await c.req.json().catch(() => null));
@@ -143,9 +156,30 @@ const app = new Hono<{ Bindings: Bindings }>()
       }
     }
     const id = crypto.randomUUID().replaceAll("-", "");
-    await c.env.DB.prepare("INSERT INTO plans VALUES(?,?,?)")
-      .bind(id, JSON.stringify(parsed.data), Date.now() + lifetime)
-      .run();
+    const payload = JSON.stringify(parsed.data);
+    const bytes = new TextEncoder().encode(payload).length;
+    const now = Date.now();
+    const day = Math.floor(now / 86_400_000);
+    // D1 runs the batch as one transaction. Count only a successful insert.
+    const [saved] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO plans(id,payload,expires)
+         SELECT ?,?,? WHERE NOT EXISTS (
+           SELECT 1 FROM share_usage WHERE day=? AND (created>=? OR bytes>?)
+         ) RETURNING id`,
+      ).bind(id, payload, now + lifetime, day, dailyShares, dailyPayloadBytes - bytes),
+      c.env.DB.prepare(
+        `INSERT INTO share_usage(day,created,bytes)
+         SELECT ?,1,? WHERE EXISTS (SELECT 1 FROM plans WHERE id=?)
+         ON CONFLICT(day) DO UPDATE SET created=created+1, bytes=bytes+excluded.bytes`,
+      ).bind(day, bytes, id),
+    ]);
+    if (!saved.results.length) {
+      return c.json(
+        problem("limited", "Daily sharing limit reached. Try again after 05:00 Almaty time."),
+        429,
+      );
+    }
     return c.json({ url: new URL("/s/" + id, c.req.url).href }, 201);
   })
   .get("/plans/:id", async (c) => {

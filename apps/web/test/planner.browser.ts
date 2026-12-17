@@ -53,7 +53,10 @@ try {
   page.setDefaultTimeout(5000);
   // Serve the built app and its worker without a dev server or a database.
   await page.route("**/*", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const { origin, pathname: path } = new URL(route.request().url());
+    if (origin !== "http://localhost") {
+      return route.abort();
+    }
     if (path.startsWith("/api/")) {
       const catalog = includeEconomics ? [course, economics] : [course];
       const json = path.startsWith("/api/catalog/")

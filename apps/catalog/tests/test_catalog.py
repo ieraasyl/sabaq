@@ -5,6 +5,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
+from catalog.assets import export
 from catalog.importer import extract, publish, verify
 
 TERM = "spring-2027"
@@ -20,7 +21,7 @@ def api(path, payload=None):
 
 
 @pytest.mark.integration
-def test_reimport_preserves_catalog_and_share():
+def test_reimport_preserves_catalog_and_share(tmp_path):
     folder, stamp = verify(TERM)
     catalog = extract(folder)
     publish(TERM, stamp, catalog, False)
@@ -36,3 +37,17 @@ def test_reimport_preserves_catalog_and_share():
     publish(TERM, stamp, catalog, False)
     assert api(path) == before
     assert api("plans/" + token) == plan
+
+    # Browser reconstruction must agree with all legacy API courses, including priorities.
+    export(tmp_path, False)
+    status = json.loads((tmp_path / f"v1/{TERM}.json").read_bytes())
+    rows = json.loads((tmp_path / f"objects/{status['asset']}.json").read_bytes())
+    for course in rows:
+        rules = course.pop("rules")
+        if len(rules) == 1 and len(rules[0]["fields"]) == 7:
+            course["priorities"] = rules[0]["fields"][3:]
+        for section in course["sections"]:
+            count = status["enrollment"].get(f"{course['id']}/{section['id']}")
+            for meeting in section["meetings"]:
+                meeting["enrolled"] = count
+    assert rows == before

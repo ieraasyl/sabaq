@@ -24,12 +24,14 @@ jobs:
       - run: vp exec playwright install --with-deps chromium --only-shell
         working-directory: apps/web
       - run: node apps/web/test/planner.browser.ts
+      - run: node apps/web/test/catalog.browser.ts
       - run: |
           vp run migrate
           vp run dev > /tmp/sabaq.log 2>&1 &
           trap 'kill $!' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://localhost:8787/api/terms
           vp run test:catalog
+          vp run catalog:assets --dry-run
   release:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

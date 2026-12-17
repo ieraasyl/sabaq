@@ -2,17 +2,6 @@ import { infiniteQueryOptions, mutationOptions, queryOptions } from "@tanstack/r
 import type { Plan } from "@sabaq/shared";
 import { api, failure } from "@/lib/api";
 
-export const termsQuery = queryOptions({
-  queryKey: ["terms"],
-  refetchInterval: 5 * 60_000,
-  queryFn: async () => {
-    const response = await api.terms.$get();
-    if (!response.ok) {
-      throw Error("Unable to load catalog dates");
-    }
-    return response.json();
-  },
-});
 export function changesQuery(term: string) {
   return infiniteQueryOptions({
     queryKey: ["changes", term],
@@ -28,18 +17,6 @@ export function changesQuery(term: string) {
       return response.json();
     },
     getNextPageParam: (page) => page.next,
-  });
-}
-export function catalogQuery(term: string) {
-  return queryOptions({
-    queryKey: ["catalog", term],
-    queryFn: async () => {
-      const response = await api.catalog[":term"].$get({ param: { term } });
-      if (!response.ok) {
-        throw Error("Unable to load courses");
-      }
-      return response.json();
-    },
   });
 }
 export function rulesQuery(term: string, id: string) {
@@ -70,9 +47,24 @@ export function sharedPlanQuery(id: string) {
   });
 }
 
+// A random identifier is only sent on share creation, never in a public plan.
+function clientHeader() {
+  try {
+    const key = "sabaq.share-client";
+    const id = localStorage.getItem(key) ?? crypto.randomUUID();
+    localStorage.setItem(key, id);
+    return { "X-Sabaq-Client": id };
+  } catch {
+    return undefined;
+  }
+}
+
 export const shareMutation = mutationOptions({
   mutationFn: async ({ term, courses }: Plan) => {
-    const response = await api.plans.$post({ json: { term, courses } });
+    const response = await api.plans.$post(
+      { json: { term, courses } },
+      { headers: clientHeader() },
+    );
     if (!response.ok) {
       throw failure(await response.json());
     }
