@@ -36,6 +36,6 @@ Edit the sources and commit the resulting generated files.
 
 ## Deployments
 
-- [Pushes and pull requests](.github/workflows/release.yml) run checks. Successful pushes to `main` migrate production D1 and deploy [sabaq](https://sabaq.ieraasyl.workers.dev) using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Only `apps/web/dist` is served as static assets.
+- [Pushes and pull requests](.github/workflows/release.yml) run checks. Successful pushes to `main` migrate production D1 and deploy [sabaq](https://sabaq.ieraasyl.workers.dev) using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The app serves `apps/web/dist`. The separate static catalog Worker serves only generated public JSON from the [catalog workflow](.github/workflows/catalog.yml).
 - For a manual release, authenticate Wrangler to the same personal Cloudflare account with Workers Scripts and D1 edit permissions. Run `vp run ready`, review migration SQL, then run `vp run migrate:prod` and `vp run deploy`.
 - App deployments leave the active catalog in place. Follow the [catalog guide](data/README.md) for first-time setup, updates and rollback. After deployment, check [the terms endpoint](https://sabaq.ieraasyl.workers.dev/api/terms) and open a new share URL directly.

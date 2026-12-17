@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from "node:zlib";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import wasm from "@resvg/resvg-wasm/index_bg.wasm";
 import font from "@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf";
@@ -88,6 +89,40 @@ export function scheduleSvg(plan: Plan, catalog: Array<Course>) {
   return svg + "</svg>";
 }
 
+// Native zlib takes a fraction of the CPU of the encoder inside resvg.
+function encode(pixels: Uint8Array, width: number, height: number) {
+  const stride = width * 4;
+  const rows = new Uint8Array((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    // Each row starts with filter type 0.
+    rows.set(pixels.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  const header = new Uint8Array(13);
+  const size = new DataView(header.buffer);
+  size.setUint32(0, width);
+  size.setUint32(4, height);
+  // 8 bits per channel, RGBA.
+  header.set([8, 6], 8);
+  const chunks = [
+    { type: "IHDR", data: header },
+    { type: "IDAT", data: deflateSync(rows, { level: 3 }) },
+    { type: "IEND", data: new Uint8Array() },
+  ];
+  const file = new Uint8Array(chunks.reduce((total, { data }) => total + data.length + 12, 8));
+  const view = new DataView(file.buffer);
+  file.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let offset = 8;
+  for (const { type, data } of chunks) {
+    const end = offset + 8 + data.length;
+    view.setUint32(offset, data.length);
+    file.set(new TextEncoder().encode(type), offset + 4);
+    file.set(data, offset + 8);
+    view.setUint32(end, crc32(file.subarray(offset + 4, end)));
+    offset = end + 4;
+  }
+  return file;
+}
+
 export async function png(svg: string) {
   ready ??= initWasm(wasm);
   await ready;
@@ -101,7 +136,8 @@ export async function png(svg: string) {
   try {
     const image = renderer.render();
     try {
-      return new Uint8Array(image.asPng());
+      // The white background makes every pixel opaque, so premultiplied alpha needs no conversion.
+      return encode(image.pixels, image.width, image.height);
     } finally {
       image.free();
     }

@@ -20,20 +20,17 @@ const course = {
 test("preview, selection, conflicts, reload and isolated shared preview", async () => {
   const client = new QueryClient();
   const term = "spring-2027";
-  client.setQueryData(["catalog", term], [course, { ...course, id: "TEST", code: "TEST" }]);
   client.setQueryData(["rules", term, "ANT110"], []);
-  client.setQueryData(
-    ["terms"],
-    [
-      {
-        term,
-        stamp: "2026-12-14T21:23:11+05:00",
-        changed: "2026-12-14T16:23:40Z",
-        checked: "2026-12-14T19:49:16Z",
-        delayed: true,
-      },
-    ],
-  );
+  client.setQueryData(["catalog", term], {
+    courses: [course, { ...course, id: "TEST", code: "TEST" }],
+    info: {
+      term,
+      stamp: "2026-12-14T21:23:11+05:00",
+      changed: "2026-12-14T16:23:40Z",
+      checked: "2026-12-14T19:49:16Z",
+      delayed: true,
+    },
+  });
 
   const mount = (shared?: Plan) =>
     render(
@@ -177,14 +174,13 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
 test("search reveals later courses by scrolling and by keyboard after changing queries", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const term = "spring-2027";
-  client.setQueryData(
-    ["catalog", term],
-    Array.from({ length: 15 }, (_, index) => ({
+  client.setQueryData(["catalog", term], {
+    courses: Array.from({ length: 15 }, (_, index) => ({
       ...course,
       id: "TEST" + index,
       code: "TEST " + index,
     })),
-  );
+  });
   const view = render(
     <QueryClientProvider client={client}>
       <Planner />
@@ -222,19 +218,17 @@ test("older plans retain selected sections when restored", () => {
 test("current catalog shows timestamps without a registrar link", () => {
   const client = new QueryClient();
   const term = "spring-2027";
-  client.setQueryData(["catalog", term], [course]);
-  client.setQueryData(
-    ["terms"],
-    [
-      {
-        term,
-        stamp: "2026-12-14T21:23:11+05:00",
-        changed: "2026-12-14T16:23:40Z",
-        checked: "2026-12-14T19:49:16Z",
-        delayed: false,
-      },
-    ],
-  );
+
+  client.setQueryData(["catalog", term], {
+    courses: [course],
+    info: {
+      term,
+      stamp: "2026-12-14T21:23:11+05:00",
+      changed: "2026-12-14T16:23:40Z",
+      checked: "2026-12-14T19:49:16Z",
+      delayed: false,
+    },
+  });
   const view = render(
     <QueryClientProvider client={client}>
       <Planner />
@@ -252,8 +246,7 @@ test("discard generation if a catalog refresh changes section details", async ()
   const term = "spring-2027";
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const key = ["catalog", term];
-  client.setQueryData(key, [course]);
-  client.setQueryData(["terms"], []);
+  client.setQueryData(key, { courses: [course] });
   const saved = JSON.stringify({
     plans: [{ name: "Original", term, courses: [{ id: course.id, sections: ["1L"] }] }],
     active: 0,
@@ -271,10 +264,10 @@ test("discard generation if a catalog refresh changes section details", async ()
     ...s,
     meetings: s.meetings.map((m) => ({ ...m, enrolled: 31 })),
   }));
-  client.setQueryData(key, [{ ...course, sections: seats }]);
+  client.setQueryData(key, { courses: [{ ...course, sections: seats }] });
   await view.findAllByText("31/40");
   expect(view.getByText("Back to plan")).toBeTruthy();
-  client.setQueryData(key, [{ ...course, sections: course.sections.slice(1) }]);
+  client.setQueryData(key, { courses: [{ ...course, sections: course.sections.slice(1) }] });
   await view.findByText(/catalog changed/i);
   expect(view.queryByText("Back to plan")).toBeNull();
   expect(localStorage.getItem("sabaq")).toBe(saved);
@@ -295,8 +288,7 @@ test("a new catalog version refreshes open tabs and reports changed classes", as
       delayed: false,
     },
   ];
-  client.setQueryData(["catalog", term], [course]);
-  client.setQueryData(["terms"], terms("a"));
+  client.setQueryData(["catalog", term], { courses: [course], info: terms("a")[0] });
   localStorage.setItem(
     "sabaq",
     JSON.stringify({
@@ -310,7 +302,9 @@ test("a new catalog version refreshes open tabs and reports changed classes", as
       s.id === "2L" ? { ...s, meetings: [{ ...meeting, day: "F" }] } : s,
     ),
   };
-  const fetched = vi.fn<typeof fetch>(async () => Response.json([moved]));
+  const fetched = vi.fn<typeof fetch>(async (url) =>
+    Response.json(String(url).includes("terms") ? terms("b") : [moved]),
+  );
   vi.stubGlobal("fetch", fetched);
   const view = render(
     <QueryClientProvider client={client}>
@@ -319,7 +313,7 @@ test("a new catalog version refreshes open tabs and reports changed classes", as
   );
   expect(view.queryByRole("region", { name: "Plan changes" })).toBeNull();
   expect(fetched).not.toHaveBeenCalled();
-  client.setQueryData(["terms"], terms("b"));
+  await client.invalidateQueries({ queryKey: ["catalog", term] });
   const notice = within(await view.findByRole("region", { name: "Plan changes" }));
   expect(notice.getByText("Time: was Thu 09:00 to 10:00, now Fri 09:00 to 10:00.")).toBeTruthy();
   const event = view.container.querySelector(".week .event")!;

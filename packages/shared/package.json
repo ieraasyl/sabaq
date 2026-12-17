@@ -6,6 +6,7 @@
     ".": "./index.ts",
     "./priorities": "./priorities.ts",
     "./changes": "./changes.ts",
+    "./catalog": "./catalog.ts",
     "./scheduling": "./scheduling.ts"
   },
   "dependencies": {

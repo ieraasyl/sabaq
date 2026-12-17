@@ -1,0 +1,1 @@
+CREATE INDEX `plans_expires` ON `plans` (`expires`);

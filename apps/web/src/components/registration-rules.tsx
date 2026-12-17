@@ -3,11 +3,21 @@ import { Spinner } from "@/components/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
 import { ruleLabel } from "@/lib/format";
 import { rulesQuery } from "@/lib/queries";
+import type { Rule } from "@sabaq/shared";
 
-export default function RegistrationRules({ term, id }: { term: string; id: string }) {
-  const rules = useQuery(rulesQuery(term, id));
-  if (!rules.data) {
-    return rules.isError ? (
+export default function RegistrationRules({
+  term,
+  id,
+  provided,
+}: {
+  term: string;
+  id: string;
+  provided?: Array<Rule>;
+}) {
+  const query = useQuery({ ...rulesQuery(term, id), enabled: !provided });
+  const rules = provided ?? query.data;
+  if (!rules) {
+    return query.isError ? (
       <Alert variant="destructive">
         <AlertDescription>Rules unavailable. See the NU requirements PDF.</AlertDescription>
       </Alert>
@@ -15,17 +25,17 @@ export default function RegistrationRules({ term, id }: { term: string; id: stri
       <Spinner aria-label="Loading rules" />
     );
   }
-  if (rules.data.length !== 1) {
+  if (rules.length !== 1) {
     return (
       <Alert>
         <AlertDescription>
           Unresolved reference. See the NU requirements PDF for {term}, {id}{" "}
-          {rules.data.map((r) => r.page).join(", ")}
+          {rules.map((r) => r.page).join(", ")}
         </AlertDescription>
       </Alert>
     );
   }
-  const r = rules.data[0];
+  const r = rules[0];
   const entries = r.fields.flatMap((value, index) =>
     value.trim()
       ? [

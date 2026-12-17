@@ -325,12 +325,20 @@ def publish(term, stamp, catalog, remote, checked=None, baseline=None):
         AND json_valid(details) AND json_valid(rules))={len(catalog)}"""
     unchanged = f"EXISTS (SELECT 1 FROM terms WHERE term={quote(term)} AND version={quote(previous)})"
     # Record history while the previous version is still active, so a retry adds nothing.
-    if previous:
-        published = datetime.now(UTC).isoformat(timespec="microseconds")
-        for id, change in course_changes(before, catalog):
-            values = [term, published, id, version, previous, stamp, json.dumps(change)]
-            lines.append(f"""INSERT INTO changes(term,published,course,version,previous,stamp,payload)
-                SELECT {",".join(map(quote, values))} WHERE {complete} AND {unchanged};""")
+    changed = list(course_changes(before, catalog)) if previous else []
+    published = datetime.now(UTC).isoformat(timespec="microseconds")
+    verified = complete
+    for id, change in changed:
+        values = [term, published, id, version, previous, stamp, json.dumps(change)]
+        lines.append(f"""INSERT INTO changes(term,published,course,version,previous,stamp,payload)
+            SELECT {",".join(map(quote, values))} WHERE {unchanged} AND {verified};""")
+        # Checking completeness scans the catalog. The first row recorded by this publication proves
+        # that it passed, so later statements in the same transaction look up that row instead.
+        verified = f"""EXISTS (SELECT 1 FROM changes WHERE term={quote(term)}
+            AND published={quote(published)} AND course={quote(changed[0][0])} AND version={quote(version)})"""
+    # A manual import activates even if another publication won and no history was recorded.
+    if changed:
+        complete = f"({verified} OR {complete})"
     guard = f"AND {unchanged}" if baseline else ""
     lines.append(f"""INSERT INTO terms(term,version,stamp,checked,enrollment)
         SELECT {quote(term)},{quote(version)},{quote(stamp)},{quote(checked)},{quote(enrollment(catalog))}
