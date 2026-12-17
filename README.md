@@ -24,6 +24,19 @@ Open [localhost:5173](http://localhost:5173) and add a course to your timetable.
 
 See [AGENTS.md](AGENTS.md) for development and deployment, and [the catalog guide](data/README.md) for registrar updates and recovery.
 
+## Share verification
+
+Only creating links uses [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/).
+Loopback hosts use [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+Local sharing and the Worker integration test need internet access to Cloudflare. Unit and browser tests simulate verification.
+
+Before merging the first release, create a **Managed** Turnstile widget for
+`sabaq.ieraasyl.workers.dev` with pre-clearance off. In Workers & Pages, open the **sabaq**
+Worker, then Settings > Variables and Secrets. Add both values as **Secret** and deploy the
+settings before merging. The Worker publishes `TURNSTILE_SITE_KEY` to browsers. Put only the
+public sitekey there. Store the matching private key in `TURNSTILE_SECRET_KEY`.
+Wrangler requires both bindings during deployment. GitHub Actions needs no Turnstile values.
+
 ## License
 
 The source code is available under the [MIT License](LICENSE). The registrar reports in `data/` are excluded from this license.

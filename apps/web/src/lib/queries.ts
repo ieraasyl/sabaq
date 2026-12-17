@@ -60,10 +60,10 @@ function clientHeader() {
 }
 
 export const shareMutation = mutationOptions({
-  mutationFn: async ({ term, courses }: Plan) => {
+  mutationFn: async ({ plan: { term, courses }, token }: { plan: Plan; token: string }) => {
     const response = await api.plans.$post(
       { json: { term, courses } },
-      { headers: clientHeader() },
+      { headers: { ...clientHeader(), "X-Turnstile-Token": token } },
     );
     if (!response.ok) {
       throw failure(await response.json());

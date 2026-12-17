@@ -25,8 +25,8 @@ const origin =
     ? "https://sabaq-catalog.ieraasyl.workers.dev"
     : "");
 
-async function download(url: string) {
-  const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(10_000) });
+async function download(url: string, timeout = 10_000) {
+  const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(timeout) });
   if (!response.ok) {
     throw Error("Catalog download failed");
   }
@@ -38,9 +38,10 @@ export async function publicCatalog(
   term: string,
   previous?: Catalog,
 ): Promise<Catalog> {
-  const status = catalogStatus.parse(
-    await (await download(base + "/v1/" + encodeURIComponent(term) + ".json")).json(),
-  );
+  // Fall back promptly on first load, but allow slow refreshes and full course downloads.
+  const url = base + "/v1/" + encodeURIComponent(term) + ".json";
+  const response = await download(url, previous ? undefined : 2500);
+  const status = catalogStatus.parse(await response.json());
   if (status.term !== term) {
     throw Error("Unexpected catalog term");
   }

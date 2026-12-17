@@ -19,7 +19,9 @@
       "migrations_dir": "drizzle",
     },
   ],
-  "secrets": { "required": ["CATALOG_DISPATCH_TOKEN"] },
+  "secrets": {
+    "required": ["CATALOG_DISPATCH_TOKEN", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
+  },
   "triggers": { "crons": ["12 2 * * *", "37 * * * *"] },
   "ratelimits": [
     { "name": "SHARES", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } },

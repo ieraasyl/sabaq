@@ -17,7 +17,10 @@ import { Share2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { shareMutation } from "@/lib/queries";
+import { ShareVerification } from "./share-verification";
+
 export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string) => void }) {
+  const [pending, setPending] = useState<Plan>();
   const [copyStatus, setCopyStatus] = useState("");
   const mutation = useMutation(shareMutation);
   const shareUrl = mutation.data ?? "";
@@ -26,19 +29,29 @@ export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string
       await navigator.clipboard.writeText(url);
       setCopyStatus("Link copied");
     } catch {
-      setCopyStatus("Select the link to copy it manually.");
+      setCopyStatus("Press Copy to copy the link.");
     }
   }
 
-  async function share() {
-    try {
-      const href = await mutation.mutateAsync(plan);
-      tell("");
-      setCopyStatus("");
-      await copyLink(href);
-    } catch (error) {
-      tell(error instanceof Error ? error.message : "Sharing failed");
+  function share(token?: string) {
+    setPending(undefined);
+    if (!pending || !token) {
+      tell("Verification failed. Allow challenges.cloudflare.com and click Share to try again.");
+      return;
     }
+    // Resetting the mutation on close detaches these per-request callbacks.
+    mutation.mutate(
+      { plan: pending, token },
+      {
+        onSuccess(href) {
+          setCopyStatus("");
+          void copyLink(href);
+        },
+        onError(error) {
+          tell(error.message);
+        },
+      },
+    );
   }
   return (
     <>
@@ -46,16 +59,20 @@ export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string
         size="sm"
         className="@max-2xl:size-8 @max-2xl:p-0"
         title="Share"
-        onClick={share}
+        onClick={() => {
+          tell("");
+          setPending(plan);
+        }}
         disabled={mutation.isPending}
       >
         <Share2 />
         <span className="@max-2xl:sr-only">Share</span>
       </Button>
       <Dialog
-        open={!!shareUrl}
+        open={!!pending || mutation.isPending || !!shareUrl}
         onOpenChange={(value) => {
           if (!value) {
+            setPending(undefined);
             mutation.reset();
           }
         }}
@@ -68,23 +85,31 @@ export function ShareDialog({ plan, tell }: { plan: Plan; tell: (message: string
               edits stay private.
             </DialogDescription>
           </DialogHeader>
-          <InputGroup>
-            <InputGroupInput
-              aria-label="Share link"
-              readOnly
-              value={shareUrl}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton aria-label="Copy link" onClick={() => copyLink(shareUrl)}>
-                <Copy />
-                Copy
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-          <span role="status" className="min-h-5 text-sm text-muted-foreground">
-            {copyStatus}
-          </span>
+          {pending ? (
+            <ShareVerification finish={share} />
+          ) : !shareUrl ? (
+            <span role="status">Creating link...</span>
+          ) : (
+            <>
+              <InputGroup>
+                <InputGroupInput
+                  aria-label="Share link"
+                  readOnly
+                  value={shareUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton aria-label="Copy link" onClick={() => copyLink(shareUrl)}>
+                    <Copy />
+                    Copy
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <span role="status" className="min-h-5 text-sm text-muted-foreground">
+                {copyStatus}
+              </span>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </>

@@ -1,3 +1,4 @@
+import { turnstileKeys, verified, tokenId } from "./turnstile";
 import { dispatchCatalog } from "./dispatch";
 import { share } from "./share";
 import type { Bindings } from "./bindings";
@@ -15,6 +16,7 @@ const updatesPerPage = 20;
 const dailyShares = 6000;
 const dailyPayloadBytes = 3_000_000;
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
+const unavailable = problem("server", "Sharing is unavailable. Please try again later.");
 const invalid = problem("invalid", "Check the term, courses and selected sections.");
 const app = new Hono<{ Bindings: Bindings }>()
   .basePath("/api")
@@ -113,6 +115,10 @@ const app = new Hono<{ Bindings: Bindings }>()
       return c.json({ updates, next });
     },
   )
+  .get("/turnstile", (c) => {
+    const keys = turnstileKeys(new URL(c.req.url).hostname, c.env);
+    return keys ? c.json({ sitekey: keys.sitekey }) : c.json(unavailable, 503);
+  })
   .post("/plans", async (c) => {
     const ip = c.req.header("CF-Connecting-IP") || "local";
     const client = c.req.header("X-Sabaq-Client")?.toLowerCase() ?? "";
@@ -126,6 +132,18 @@ const app = new Hono<{ Bindings: Bindings }>()
     const parsed = snapshot.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) {
       return c.json(invalid, 400);
+    }
+    const host = new URL(c.req.url).hostname;
+    const keys = turnstileKeys(host, c.env);
+    if (!keys) {
+      return c.json(unavailable, 503);
+    }
+    const token = c.req.header("X-Turnstile-Token");
+    if (!token) {
+      return c.json(problem("invalid", "Reload the page to share."), 403);
+    }
+    if (!(await verified(host, keys, token))) {
+      return c.json(problem("invalid", "Verification failed. Click Share to try again."), 403);
     }
     const { term, courses } = parsed.data;
     if (
@@ -155,7 +173,8 @@ const app = new Hono<{ Bindings: Bindings }>()
         }
       }
     }
-    const id = crypto.randomUUID().replaceAll("-", "");
+    // Siteverify can accept concurrent redemptions. Only test widgets reuse a fixed token.
+    const id = keys.testing ? crypto.randomUUID().replaceAll("-", "") : await tokenId(token);
     const payload = JSON.stringify(parsed.data);
     const bytes = new TextEncoder().encode(payload).length;
     const now = Date.now();
@@ -166,15 +185,21 @@ const app = new Hono<{ Bindings: Bindings }>()
         `INSERT INTO plans(id,payload,expires)
          SELECT ?,?,? WHERE NOT EXISTS (
            SELECT 1 FROM share_usage WHERE day=? AND (created>=? OR bytes>?)
-         ) RETURNING id`,
+         ) ON CONFLICT(id) DO NOTHING RETURNING id`,
       ).bind(id, payload, now + lifetime, day, dailyShares, dailyPayloadBytes - bytes),
       c.env.DB.prepare(
         `INSERT INTO share_usage(day,created,bytes)
-         SELECT ?,1,? WHERE EXISTS (SELECT 1 FROM plans WHERE id=?)
+         SELECT ?,1,? WHERE changes()=1
          ON CONFLICT(day) DO UPDATE SET created=created+1, bytes=bytes+excluded.bytes`,
-      ).bind(day, bytes, id),
+      ).bind(day, bytes),
     ]);
     if (!saved.results.length) {
+      if (await c.env.DB.prepare("SELECT 1 FROM plans WHERE id=?").bind(id).first()) {
+        return c.json(
+          problem("invalid", "Verification already used. Click Share to try again."),
+          403,
+        );
+      }
       return c.json(
         problem("limited", "Daily sharing limit reached. Try again after 05:00 Almaty time."),
         429,

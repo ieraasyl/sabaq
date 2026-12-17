@@ -14,9 +14,10 @@ BASE = "http://localhost:8787/api/"
 
 def api(path, payload=None):
     data = json.dumps(payload).encode() if payload else None
-    with urlopen(
-        Request(BASE + path, data=data, headers={"Content-Type": "application/json"}), timeout=15
-    ) as response:
+    headers = {"Content-Type": "application/json"}
+    if payload:
+        headers["X-Turnstile-Token"] = "XXXX.DUMMY.TOKEN.XXXX"
+    with urlopen(Request(BASE + path, data=data, headers=headers), timeout=15) as response:
         return json.load(response)
 
 
