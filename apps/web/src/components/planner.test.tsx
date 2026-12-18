@@ -114,6 +114,11 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   expect(second.getAttribute("aria-pressed")).toBe("false");
   expect(view.container.querySelector("aside .meeting-details")).toBeNull();
   expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);
+  const row = view.container.querySelector<HTMLElement>(".course-row")!;
+  const event = view.container.querySelector<HTMLElement>(".week .event")!;
+  expect(row.style.getPropertyValue("--course-color")).toBe(
+    event.style.getPropertyValue("--event-fill"),
+  );
   fireEvent.click(view.getByRole("button", { name: "Remove ANT 110" }));
   fireEvent.click(view.getByText("Undo"));
   expect(view.container.querySelectorAll(".week .event")).toHaveLength(2);

@@ -52,15 +52,23 @@ export type Slot = Meeting & {
   title: string;
   color: number;
 };
-export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
-  const result: Array<Slot> = [];
+// Colors index into eventColors, one per plan course in plan order.
+export function courseColors(courses: Plan["courses"]) {
   const used: Array<number> = [];
-  for (const item of plan.courses) {
+  return courses.map((item) => {
     const color = courseColor(item.id, used);
     used.push(color);
     if (used.length === eventColors.length) {
       used.shift();
     }
+    return color;
+  });
+}
+export function slots(plan: Plan, catalog: Array<Course>, preview = "") {
+  const result: Array<Slot> = [];
+  const colors = courseColors(plan.courses);
+  for (const [index, item] of plan.courses.entries()) {
+    const color = colors[index];
     const c = catalog.find((x) => x.id === item.id);
     if (!c) {
       continue;

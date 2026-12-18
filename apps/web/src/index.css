@@ -317,7 +317,7 @@ html.dark {
   width: 3px;
   height: 50%;
   border-radius: 3px;
-  background: var(--foreground);
+  background: var(--course-color, var(--foreground));
 }
 .course-row .text-muted-foreground {
   color: color-mix(in oklch, var(--foreground) 68%, var(--sidebar));

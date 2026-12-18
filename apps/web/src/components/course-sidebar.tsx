@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
 import type { Course, Plan } from "@sabaq/shared";
-import { instructorLabel } from "@/lib/format";
+import { eventFill, instructorLabel } from "@/lib/format";
 import {
   Sidebar,
   SidebarHeader,
@@ -112,7 +112,7 @@ export function CourseSidebar({
   info?: CatalogInfo;
   failed: boolean;
   catalog: Array<Course>;
-  chosen: Array<{ item: Plan["courses"][number]; c: Course | undefined }>;
+  chosen: Array<{ item: Plan["courses"][number]; c: Course | undefined; color: number }>;
   current: string;
   readonly: boolean;
   loading: boolean;
@@ -309,7 +309,7 @@ export function CourseSidebar({
             </Empty>
           ) : null}
           <SidebarMenu>
-            {chosen.map(({ item, c }) => (
+            {chosen.map(({ item, c, color }) => (
               <SidebarMenuItem key={item.id}>
                 <SidebarMenuButton
                   size="lg"
@@ -317,6 +317,7 @@ export function CourseSidebar({
                   isActive={current === item.id}
                   aria-pressed={current === item.id}
                   title={c?.title}
+                  style={{ "--course-color": eventFill(color) } as React.CSSProperties}
                   onClick={() => navigate(current === item.id ? "" : item.id)}
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">

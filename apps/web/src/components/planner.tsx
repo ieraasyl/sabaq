@@ -3,7 +3,7 @@ import { Alert, AlertDescription, AlertAction } from "@/components/ui/alert";
 import { lazy, Suspense, useEffect, useState, useRef, useMemo } from "react";
 import { flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { choose, conflictsFor, slots } from "@sabaq/shared";
+import { choose, conflictsFor, courseColors, slots } from "@sabaq/shared";
 import type { Course, Plan, Section } from "@sabaq/shared";
 import { sameClasses } from "@sabaq/shared/changes";
 import { Spinner } from "@/components/ui/spinner";
@@ -94,7 +94,12 @@ export function Planner({ shared }: { shared?: Plan }) {
       gridBounds(catalog.data?.courses.flatMap((c) => c.sections.flatMap((s) => s.meetings)) ?? []),
     [catalog.data?.courses],
   );
-  const chosen = courses.map((item) => ({ item, c: all.find((c) => c.id === item.id) }));
+  const colors = courseColors(courses);
+  const chosen = courses.map((item, index) => ({
+    item,
+    c: all.find((c) => c.id === item.id),
+    color: colors[index],
+  }));
   const selected = slots(displayed, all);
   const missing = chosen.some(
     ({ item, c }) => !c || item.sections.some((id) => !c.sections.some((s) => s.id === id)),
