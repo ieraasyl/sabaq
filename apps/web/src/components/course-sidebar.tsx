@@ -50,12 +50,10 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 function CatalogStatus({ info, failed }: { info?: CatalogInfo; failed: boolean }) {
-  if (!info || !Number.isFinite(Date.parse(info.stamp))) {
-    return null;
-  }
+  const known = info && Number.isFinite(Date.parse(info.stamp)) ? info : null;
   return (
     <SidebarFooter className="gap-1 border-t px-4 py-3 text-xs text-muted-foreground">
-      {(failed || info.delayed) && (
+      {known && (failed || known.delayed) && (
         <>
           <p role="status" className="font-medium text-warning">
             {failed
@@ -72,20 +70,27 @@ function CatalogStatus({ info, failed }: { info?: CatalogInfo; failed: boolean }
           </a>
         </>
       )}
-      {info.changed && (
+      {known?.changed && (
         <span>
           Last change synced{" "}
-          <time dateTime={info.changed}>{dateFormat.format(new Date(info.changed))}</time>
+          <time dateTime={known.changed}>{dateFormat.format(new Date(known.changed))}</time>
         </span>
       )}
-      {info.checked && (
+      {known?.checked && (
         <span>
-          Checked <time dateTime={info.checked}>{dateFormat.format(new Date(info.checked))}</time>
+          Checked <time dateTime={known.checked}>{dateFormat.format(new Date(known.checked))}</time>
         </span>
       )}
-      <a className="w-fit underline-offset-4 hover:underline" href="/changes">
-        See changes
-      </a>
+      <div className="flex gap-4">
+        {known && (
+          <a className="underline-offset-4 hover:underline" href="/changes">
+            See changes
+          </a>
+        )}
+        <a className="underline-offset-4 hover:underline" href="/privacy">
+          Privacy
+        </a>
+      </div>
     </SidebarFooter>
   );
 }
@@ -315,8 +320,8 @@ export function CourseSidebar({
                   onClick={() => navigate(current === item.id ? "" : item.id)}
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="flex items-center gap-1">
-                      <b className="truncate">{c?.code ?? item.id}</b>
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <b className="shrink-0">{c?.code ?? item.id}</b>
                       {c && matches.has(c.id) && (
                         <span
                           className="truncate text-xs text-muted-foreground"
@@ -325,15 +330,20 @@ export function CourseSidebar({
                           {matches.get(c.id)?.label}
                         </span>
                       )}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {!c
-                        ? "Unavailable course"
-                        : item.sections
+                      {c && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {item.sections
                             .map((id) =>
                               c.sections.some((s) => s.id === id) ? id : id + " (unavailable)",
                             )
                             .join(", ") || "Choose sections"}
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={c ? "truncate text-xs" : "truncate text-xs text-muted-foreground"}
+                    >
+                      {c?.title ?? "Unavailable course"}
                     </span>
                   </span>
                   <Badge variant="secondary" className="credit-value border-0">

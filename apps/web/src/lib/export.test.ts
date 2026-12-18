@@ -30,9 +30,10 @@ test("Thursday recurrence includes final day", () => {
   expect(seen).toHaveLength(14);
   expect(seen[0]).toBe("2027-01-14T09:00:00");
   expect(seen.at(-1)).toBe("2027-04-22T09:00:00");
-  expect(event.summary).toBe("ANT 110 1L");
-  expect(event.description).toBe("Introduction to Anthropology\nInstructor: Ada");
+  expect(event.summary).toBe("ANT 110 1L: Introduction to Anthropology");
+  expect(event.description).toBe("Instructor: Ada");
   const alarm = event.component.getFirstSubcomponent("valarm")!;
+  expect(alarm.getFirstPropertyValue("description")).toBe(event.summary);
   expect(alarm.getFirstPropertyValue("action")).toBe("DISPLAY");
   expect(alarm.getFirstPropertyValue("trigger")?.toString()).toBe("-PT30M");
   const vcalendar = new ICAL.Component(ICAL.parse(data));
@@ -104,6 +105,7 @@ test("one-off classes have no recurrence or placeholder details", () => {
   const event = new ICAL.Event(
     new ICAL.Component(ICAL.parse(data)).getFirstSubcomponent("vevent")!,
   );
+  expect(event.summary).toBe("ANT 110 1L");
   expect(event.description).toBeFalsy();
   expect(event.startDate.toJSDate().toISOString()).toBe("2027-01-14T04:00:00.000Z");
   expect(event.endDate.toJSDate().toISOString()).toBe("2027-01-14T05:00:00.000Z");
@@ -121,7 +123,7 @@ test("folded UTF-8 text preserves instructor names and strips room capacity", ()
   const events = new ICAL.Component(ICAL.parse(data)).getAllSubcomponents("vevent");
   expect(events).toHaveLength(1);
   const event = new ICAL.Event(events[0]);
-  expect(event.description).toBe("Introduction to Anthropology\nInstructors: " + faculty);
+  expect(event.description).toBe("Instructors: " + faculty);
   expect(event.location).toBe("7E.329");
 });
 

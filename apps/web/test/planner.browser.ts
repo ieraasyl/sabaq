@@ -270,6 +270,13 @@ try {
   assert.equal(await history.count(), 0);
   await page.getByText("All courses", { exact: true }).click();
   assert.equal(await history.inputValue(), "econ120");
+  await page.route("http://localhost/privacy", (route) =>
+    route.fulfill({ path: fileURLToPath(new URL("../dist/index.html", import.meta.url)) }),
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("http://localhost/");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await page.getByRole("heading", { name: "Privacy" }).waitFor();
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -34,14 +34,12 @@ const eligible = (m: Slot) =>
 function details(m: Slot) {
   const instructors = instructorNames(m.faculty);
   return {
+    // Calendar grids show only the summary, so it carries the course title.
+    summary: [m.label.trim(), m.title.trim()].filter(Boolean).join(": "),
     location: roomName(m.room),
-    description: [
-      m.title.trim(),
-      instructors.length &&
-        (instructors.length === 1 ? "Instructor: " : "Instructors: ") + instructors.join(", "),
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    description: instructors.length
+      ? (instructors.length === 1 ? "Instructor: " : "Instructors: ") + instructors.join(", ")
+      : "",
   };
 }
 
@@ -172,7 +170,16 @@ function serialize(
   ];
   const uidCounts = new Map<string, number>();
   const stamp = new Date().toISOString().replaceAll(/[-:]/g, "").split(".")[0] + "Z";
-  for (const { meeting: m, weekdays, date, count, skipped, location, description } of series) {
+  for (const {
+    meeting: m,
+    weekdays,
+    date,
+    count,
+    skipped,
+    summary,
+    location,
+    description,
+  } of series) {
     const byDay = weekdays.map((day) => day.slice(0, 2).toUpperCase()).join(",");
     const local = (n: number) => at(date, n);
     const base = `${term}-${m.course}-${m.section}-${local(m.a!)}`;
@@ -188,7 +195,7 @@ function serialize(
       ...(skipped.length
         ? ["EXDATE;TZID=Asia/Almaty:" + skipped.map((day) => at(day, m.a!)).join(",")]
         : []),
-      "SUMMARY:" + escapeText(m.label.trim()),
+      "SUMMARY:" + escapeText(summary),
       ...(location ? ["LOCATION:" + escapeText(location)] : []),
       ...(description ? ["DESCRIPTION:" + escapeText(description)] : []),
       ...(reminder === null
@@ -196,7 +203,7 @@ function serialize(
         : [
             "BEGIN:VALARM",
             "ACTION:DISPLAY",
-            "DESCRIPTION:" + escapeText(m.label.trim()),
+            "DESCRIPTION:" + escapeText(summary),
             `TRIGGER:-PT${reminder}M`,
             "END:VALARM",
           ]),
