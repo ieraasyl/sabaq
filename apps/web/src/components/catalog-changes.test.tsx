@@ -87,18 +87,43 @@ test("describes changes, filters to planned courses and loads older updates", as
   expect(course.getByText("3L").parentElement?.textContent).toContain("Added");
   expect(view.getByText("Sections: 1L")).toBeTruthy();
 
+  fireEvent.click(view.getByRole("button", { name: "Show older" }));
+  expect(await view.findByText("ELCE 355")).toBeTruthy();
+  expect(new URL(fetch.mock.calls[1][0], "http://localhost").searchParams.get("before")).toBe(
+    latest,
+  );
+  expect(view.queryByRole("button", { name: "Show older" })).toBeNull();
+
   fireEvent.click(view.getByRole("button", { name: "My courses" }));
   expect(view.getByText("1 course")).toBeTruthy();
   expect(view.queryByText("ELCE 350")).toBeNull();
   fireEvent.click(view.getByRole("button", { name: "My courses" }));
   expect(view.queryByText("ELCE 350")).toBeNull();
   fireEvent.click(view.getByRole("button", { name: "All courses" }));
+  expect(view.getByText("ELCE 355")).toBeTruthy();
+});
 
-  fireEvent.click(view.getByRole("button", { name: "Show older" }));
-  expect(await view.findByText("ELCE 355")).toBeTruthy();
-  expect(new URL(fetch.mock.calls[1][0], "http://localhost").searchParams.get("before")).toBe(
-    latest,
+test("loads older updates to find changes to planned courses", async () => {
+  persist({ plans: [{ ...blank(term), courses: [{ id: "ANT110", sections: [] }] }], active: 0 });
+  const latest = "2026-12-15T13:39:39.000000+00:00";
+  const { view } = open(
+    {
+      updates: [
+        update(latest, [{ id: "ELCE350", before: null, after: { ...side, code: "ELCE 350" } }]),
+      ],
+      next: latest,
+    },
+    {
+      updates: [
+        update("2026-12-15T10:45:41.000000+00:00", [{ id: "ANT110", before: null, after: side }]),
+      ],
+      next: null,
+    },
   );
+  expect(await view.findByText("ELCE 350")).toBeTruthy();
+  fireEvent.click(view.getByRole("button", { name: "My courses" }));
+  expect(await view.findByRole("heading", { name: "ANT 110" })).toBeTruthy();
+  expect(view.queryByText("ELCE 350")).toBeNull();
   expect(view.queryByRole("button", { name: "Show older" })).toBeNull();
 });
 

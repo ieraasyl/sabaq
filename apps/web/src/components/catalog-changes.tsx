@@ -151,8 +151,8 @@ export function CatalogChanges({ term }: { term: string }) {
   const searching = !!query.trim();
   const canSearch = !mine || planned.size > 0;
   const { fetchNextPage, hasNextPage, isFetching, isError } = changes;
-  // A page of older records may contain only instructor formatting changes.
-  const loadMore = canSearch && hasNextPage && (searching || !all.length) && !isError;
+  // Filters cover the whole history. Older pages may also contain only hidden changes.
+  const loadMore = canSearch && hasNextPage && (searching || mine || !all.length) && !isError;
   useEffect(() => {
     if (loadMore && !isFetching) {
       void fetchNextPage();
@@ -241,9 +241,7 @@ export function CatalogChanges({ term }: { term: string }) {
                 : !all.length && canSearch
                   ? "Updates from the registrar will appear here."
                   : planned.size
-                    ? changes.hasNextPage
-                      ? "None of the updates loaded so far affect courses in your plans."
-                      : "No updates affect courses in your plans."
+                    ? "No updates affect courses in your plans."
                     : "Add courses to a plan to see their changes here."}
             </EmptyDescription>
           </EmptyHeader>
