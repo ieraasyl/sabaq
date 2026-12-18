@@ -83,6 +83,6 @@ The [importer](../apps/catalog/src/catalog/importer.py) decides what to record. 
 
 The registrar is authoritative, so every snapshot that passes verification is published, whatever the size of the change. All three reports must download and parse, the XLS and PDF schedules must match, and each scheduled course must match one requirements record. If a check fails, the active catalog stays in place until the next sync.
 
-Run **Sync registrar catalog** on `main` for an extra check. The run summary counts every difference, including page numbers. For details, inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest in the run's artifact. Actions retains changed snapshots for 30 days.
+Run **Sync registrar catalog** on `main` for an extra check. The CLI and run summaries count changes shown in the catalog history. The raw comparison in `changes.json` also includes differences such as page numbers and instructor name formatting. For details, inspect `changes.json`, `previous.json`, `catalog.json` and the source reports with their manifest in the run's artifact. Actions retains changed snapshots for 30 days.
 
 For an authorized rollback, pause the workflow and restore the earlier `data/TERM` directory from Git or a verified artifact. Run `vp run verify spring-2027`, `vp run import:prod spring-2027` and `vp run catalog:deploy`. Verify the public status, object and API terms as described above. Keep the workflow paused until the registrar corrects its reports, because the next sync publishes its current version again.

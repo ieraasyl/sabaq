@@ -12,7 +12,19 @@ from shutil import rmtree
 from tempfile import TemporaryDirectory, mkdtemp
 from urllib.error import HTTPError
 
-from .importer import ROOT, active, canonical, digest, enrollment, extract, publish, query, quote, verify
+from .importer import (
+    ROOT,
+    active,
+    canonical,
+    course_changes,
+    digest,
+    enrollment,
+    extract,
+    publish,
+    query,
+    quote,
+    verify,
+)
 from .registrar import download
 
 
@@ -77,6 +89,28 @@ def sections(courses):
     }
 
 
+def history_summary(before, after):
+    courses = dict.fromkeys(("added", "removed", "modified"), 0)
+    counts = courses.copy()
+    rules = 0
+    for _, change in course_changes(before, after):
+        old, new = change["before"], change["after"]
+        kind = "added" if old is None else "removed" if new is None else "modified"
+        courses[kind] += 1
+        if old and "rules" in old:
+            rules += 1
+        left, right = ({s["id"] for s in side["sections"]} if side else set() for side in (old, new))
+        counts["added"] += len(right - left)
+        counts["removed"] += len(left - right)
+        counts["modified"] += len(left & right)
+    return [
+        "## Catalog change history",
+        *(f"- Courses {kind}: {count}" for kind, count in courses.items()),
+        *(f"- Sections {kind}: {count}" for kind, count in counts.items()),
+        f"- Rules changed: {rules}",
+    ]
+
+
 def release(root, term, remote):
     folder, stamp = verify(term, root)
     candidate = json.loads((root / "catalog.json").read_text())
@@ -111,11 +145,7 @@ def release(root, term, remote):
     report.update(previous=version, candidate=candidate_version)
     (root / "previous.json").write_text(json.dumps(before, indent=2))
     (root / "changes.json").write_text(json.dumps(report, indent=2))
-    summary = ["## Registrar changes"]
-    for group in ("courses", "sections"):
-        for kind, ids in report[group].items():
-            summary.append(f"- {group.title()} {kind}: {len(ids)}")
-    summary.append(f"- Rules changed: {len(report['rules'])}")
+    summary = history_summary(before, candidate)
     print("\n".join(summary))
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:

@@ -7,7 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { validator } from "hono/validator";
 import { snapshot, lifetime, verificationDelayed } from "@sabaq/shared";
 import type { Course, Rule, Problem } from "@sabaq/shared";
-import { courseChange } from "@sabaq/shared/changes";
+import { courseChange, visibleChange } from "@sabaq/shared/changes";
 import type { CatalogUpdate } from "@sabaq/shared/changes";
 const problem = (code: Problem["code"], message: string): Problem => ({ code, message });
 const active = " FROM courses JOIN terms USING(term,version) WHERE term=?";
@@ -110,9 +110,12 @@ const app = new Hono<{ Bindings: Bindings }>()
           }
           updates.push({ ...update, courses: [] });
         }
-        updates.at(-1)!.courses.push({ id: course, ...courseChange.parse(JSON.parse(payload)) });
+        const change = visibleChange({ id: course, ...courseChange.parse(JSON.parse(payload)) });
+        if (change) {
+          updates.at(-1)!.courses.push(change);
+        }
       }
-      return c.json({ updates, next });
+      return c.json({ updates: updates.filter((update) => update.courses.length), next });
     },
   )
   .get("/turnstile", (c) => {

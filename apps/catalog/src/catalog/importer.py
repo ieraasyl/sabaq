@@ -240,11 +240,22 @@ def enrollment(catalog):
     return json.dumps(counts, separators=(",", ":"))
 
 
+def instructor_key(faculty):
+    # The registrar alternates between "Family, Given" and "Given Family".
+    parts = faculty.split(",")
+    if len(parts) == 2 and all(part.strip() for part in parts):
+        faculty = " ".join(reversed(parts))
+    return " ".join(faculty.split())
+
+
 def visible(section):
     """Drop details that change without affecting students, and the order of meetings."""
     meetings = [
         {k: v for k, v in m.items() if k != "enrolled"}
-        | {"room": re.sub(r"\s*-\s*cap:.*$", "", m["room"], flags=re.IGNORECASE)}
+        | {
+            "faculty": instructor_key(m.get("faculty", "")),
+            "room": re.sub(r"\s*-\s*cap:.*$", "", m["room"], flags=re.IGNORECASE),
+        }
         for m in section["meetings"]
     ]
     return dict(section, meetings=sorted(json.dumps(m, sort_keys=True) for m in meetings))

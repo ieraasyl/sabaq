@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { sectionChanges } from "./changes.ts";
+import { sectionChanges, visibleChange, sameClasses } from "./changes.ts";
 import type { Meeting } from "./index.ts";
 
 const base: Meeting = {
@@ -41,4 +41,37 @@ test.each([
   ],
 ])("classifies %s", (_, before, after, kinds) => {
   expect(sectionChanges(before, after)).toEqual(kinds);
+});
+
+test("instructor formatting leaves schedules and old history intact for real edits", () => {
+  const before = {
+    id: "SSH111",
+    code: "SSH 111",
+    title: "Writing",
+    credits: 6,
+    us: 3,
+    sections: [section({ faculty: "Neafie, Jessica" })],
+  };
+  const after = { ...before, sections: [section({ faculty: "Jessica Neafie" })] };
+  const change = { id: before.id, before, after };
+  expect(sameClasses([before], [after])).toBe(true);
+  expect(visibleChange(change)).toBeNull();
+  expect(
+    visibleChange({ ...change, after: { ...after, title: "New title" } })?.after?.sections,
+  ).toEqual([]);
+  expect(
+    sectionChanges(before.sections[0], section({ faculty: "Jessica Neafie", room: "B" })),
+  ).toEqual(["room"]);
+  expect(sectionChanges(before.sections[0], section({ faculty: "Jessica Smith" }))).toEqual([
+    "instructor",
+  ]);
+  expect(
+    sectionChanges(
+      section({ faculty: "Castro Castilla, Alejandro Javier" }),
+      section({ faculty: "Alejandro Javier Castro Castilla" }),
+    ),
+  ).toEqual([]);
+  expect(sectionChanges(section({ faculty: "A, B, C" }), section({ faculty: "B C A" }))).toEqual([
+    "instructor",
+  ]);
 });

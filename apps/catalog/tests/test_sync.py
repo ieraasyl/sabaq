@@ -299,3 +299,36 @@ def test_enrollment_updates_without_a_new_version(apply, db, tmp_path):
     assert json.loads((tmp_path / "changes.json").read_text())["sections"]["modified"] == ["0 1L"]
     counts = json.loads(db.execute("SELECT enrollment FROM terms WHERE term='test'").fetchone()[0])
     assert (counts["0/1L"], counts["1/1L"]) == (23, 7)
+
+
+def test_instructor_formatting_preserves_real_changes():
+    before, after = sample()[:1], sample()[:1]
+    old = before[0]["sections"][0]["meetings"][0]
+    new = after[0]["sections"][0]["meetings"][0]
+    old["faculty"] = "Castro Castilla, Alejandro Javier"
+    new["faculty"] = "Alejandro Javier Castro Castilla"
+    assert not list(course_changes(before, after))
+    new["room"] = "C"
+    assert dict(course_changes(before, after))["0"]["after"]["sections"] == after[0]["sections"]
+    new.update(room="A", faculty="Jessica Neafie")
+    assert list(course_changes(before, after))
+
+
+def test_history_summary_excludes_metadata_and_name_formatting():
+    before, after = sample()[:3], sample()[:3]
+    before[0]["sections"][0]["meetings"][0]["faculty"] = "Neafie, Jessica"
+    after[0]["sections"][0]["meetings"][0]["faculty"] = "Jessica Neafie"
+    after[0]["rules"][0]["page"] = 2
+    after[1]["rules"][0]["fields"] = ["new priority"]
+    after[1]["sections"][0]["meetings"][0]["room"] = "C"
+    after[2]["id"] = "3"
+    assert sync.changes(before, after)["rules"] == ["0", "1"]
+    assert sync.history_summary(before, after)[1:] == [
+        "- Courses added: 1",
+        "- Courses removed: 1",
+        "- Courses modified: 1",
+        "- Sections added: 1",
+        "- Sections removed: 1",
+        "- Sections modified: 1",
+        "- Rules changed: 1",
+    ]

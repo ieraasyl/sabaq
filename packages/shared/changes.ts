@@ -40,10 +40,24 @@ export type CatalogUpdate = {
   courses: Array<CourseChange>;
 };
 
-/** Whether two catalogs differ only in how many students have enrolled. */
+// Match instructor_key in the importer. Keep lists with multiple commas intact.
+function instructorKey(faculty: string) {
+  const parts = faculty.split(",");
+  const name =
+    parts.length === 2 && parts.every((part) => part.trim()) ? parts.reverse().join(" ") : faculty;
+  return name.trim().replaceAll(/\s+/g, " ");
+}
+
+/** Enrollment and instructor formatting do not invalidate generated schedules. */
 export function sameClasses(a: Array<Course>, b: Array<Course>) {
   const [x, y] = [a, b].map((catalog) =>
-    JSON.stringify(catalog, (key, value: unknown) => (key === "enrolled" ? undefined : value)),
+    JSON.stringify(catalog, (key, value: unknown) =>
+      key === "faculty" && typeof value === "string"
+        ? instructorKey(value)
+        : key === "enrolled"
+          ? undefined
+          : value,
+    ),
   );
   return x === y;
 }
@@ -56,7 +70,7 @@ const facets: Array<[ChangeKind, Facet]> = [
   ["time", when],
   ["dates", (m) => [m.start, m.end]],
   ["room", (m) => [m.room.replace(/\s*-\s*cap:.*$/i, "").trim()]],
-  ["instructor", (m) => [m.faculty.trim()]],
+  ["instructor", (m) => [instructorKey(m.faculty)]],
   ["seats", (m) => [m.capacity]],
 ];
 
@@ -73,4 +87,39 @@ export function sectionChanges(before: Section, after: Section): Array<ChangeKin
   return facets.flatMap(([kind, value]) =>
     differs(moved ? value : (m) => [...when(m), ...value(m)]) ? [kind] : [],
   );
+}
+
+// Older snapshots include formatting-only edits. Preserve other edits in the same course.
+export function visibleChange(change: CourseChange): CourseChange | null {
+  const { before, after } = change;
+  if (!before || !after) {
+    return change;
+  }
+  const previous = new Map(before.sections.map((s) => [s.id, s]));
+  const unchanged = new Set<string>();
+  for (const section of after.sections) {
+    const old = previous.get(section.id);
+    if (old && old.component === section.component && !sectionChanges(old, section).length) {
+      unchanged.add(section.id);
+    }
+  }
+  if (!unchanged.size) {
+    return change;
+  }
+  const keep = (s: Section) => !unchanged.has(s.id);
+  const left = { ...before, sections: before.sections.filter(keep) };
+  const right = { ...after, sections: after.sections.filter(keep) };
+  if (
+    !left.sections.length &&
+    !right.sections.length &&
+    !left.rules &&
+    !right.rules &&
+    left.code === right.code &&
+    left.title === right.title &&
+    left.us === right.us &&
+    left.credits === right.credits
+  ) {
+    return null;
+  }
+  return { id: change.id, before: left, after: right };
 }
