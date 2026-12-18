@@ -57,11 +57,7 @@ function ProfileForm({ profile, save }: { profile: Profile | null; save: Priorit
     <>
       <DialogHeader>
         <DialogTitle>My registration priorities</DialogTitle>
-        <DialogDescription>
-          Use your current school and primary program, even if you enrolled before restructuring.
-          Use the year of study and pending graduation status shown in my.nu. For degree students
-          only. Saved only in this browser. Priority does not guarantee eligibility or a seat.
-        </DialogDescription>
+        <DialogDescription>Your details stay in this browser.</DialogDescription>
       </DialogHeader>
       <form
         className="grid gap-5"
