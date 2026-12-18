@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search } from "lucide-react";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { matchesCourse } from "@sabaq/shared";
 import type { Section } from "@sabaq/shared";
 import type { CatalogUpdate, CourseChange } from "@sabaq/shared/changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -134,6 +136,7 @@ function Update({ update }: { update: CatalogUpdate }) {
 }
 
 export function CatalogChanges({ term }: { term: string }) {
+  const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
   const [planned] = useState(
     () =>
@@ -145,12 +148,26 @@ export function CatalogChanges({ term }: { term: string }) {
   );
   const changes = useInfiniteQuery(changesQuery(term));
   const all = changes.data?.pages.flatMap((page) => page.updates) ?? [];
-  const updates = mine
-    ? all.flatMap((update) => {
-        const courses = update.courses.filter(({ id }) => planned.has(id));
-        return courses.length ? [{ ...update, courses }] : [];
-      })
-    : all;
+  const searching = !!query.trim();
+  const canSearch = !mine || planned.size > 0;
+  const { fetchNextPage, hasNextPage, isFetching, isError } = changes;
+  // A page of older records may contain only instructor formatting changes.
+  const loadMore = canSearch && hasNextPage && (searching || !all.length) && !isError;
+  useEffect(() => {
+    if (loadMore && !isFetching) {
+      void fetchNextPage();
+    }
+  }, [loadMore, isFetching, fetchNextPage, changes.data?.pages.length]);
+  const updates = all.flatMap((update) => {
+    const courses = update.courses.filter(
+      ({ id, before, after }) =>
+        (!mine || planned.has(id)) &&
+        (!searching ||
+          (before && matchesCourse(before, query)) ||
+          (after && matchesCourse(after, query))),
+    );
+    return courses.length ? [{ ...update, courses }] : [];
+  });
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 py-4 text-sm sm:px-6">
       <header className="grid gap-4">
@@ -185,8 +202,22 @@ export function CatalogChanges({ term }: { term: string }) {
             <ToggleGroupItem value="mine">My courses</ToggleGroupItem>
           </ToggleGroup>
         </div>
+        {canSearch && (
+          <InputGroup>
+            <InputGroupInput
+              type="search"
+              aria-label="Search course changes"
+              placeholder="Search by course code or title"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+          </InputGroup>
+        )}
       </header>
-      {changes.isPending && (
+      {(changes.isPending || loadMore) && (
         <div role="status" className="flex items-center gap-2">
           <Spinner /> Loading changes
         </div>
@@ -194,18 +225,26 @@ export function CatalogChanges({ term }: { term: string }) {
       {updates.map((update) => (
         <Update key={update.published} update={update} />
       ))}
-      {changes.data && !updates.length && (
+      {changes.data && !updates.length && !loadMore && !isError && (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>{all.length ? "No changes to your courses" : "No changes yet"}</EmptyTitle>
+            <EmptyTitle>
+              {searching && canSearch
+                ? "No matching changes"
+                : all.length || !canSearch
+                  ? "No changes to your courses"
+                  : "No changes yet"}
+            </EmptyTitle>
             <EmptyDescription>
-              {!all.length
-                ? "Updates from the registrar will appear here."
-                : planned.size
-                  ? changes.hasNextPage
-                    ? "None of the updates loaded so far affect courses in your plans."
-                    : "No updates affect courses in your plans."
-                  : "Add courses to a plan to see their changes here."}
+              {searching && canSearch
+                ? "Try another course code or title."
+                : !all.length && canSearch
+                  ? "Updates from the registrar will appear here."
+                  : planned.size
+                    ? changes.hasNextPage
+                      ? "None of the updates loaded so far affect courses in your plans."
+                      : "No updates affect courses in your plans."
+                    : "Add courses to a plan to see their changes here."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -226,7 +265,7 @@ export function CatalogChanges({ term }: { term: string }) {
           </AlertDescription>
         </Alert>
       )}
-      {changes.hasNextPage && !changes.isFetchNextPageError && (
+      {canSearch && hasNextPage && !loadMore && !changes.isFetchNextPageError && (
         <Button
           variant="outline"
           className="self-center"

@@ -69,10 +69,11 @@ try {
     const asset = path === "/" ? "index.html" : path.slice(1);
     return route.fulfill({ path: fileURLToPath(new URL("../dist/" + asset, import.meta.url)) });
   });
-  await page.addInitScript(
-    (value) => localStorage.setItem("sabaq", JSON.stringify(value)),
-    initial,
-  );
+  await page.addInitScript((value) => {
+    if (!sessionStorage.getItem("emptyPlan")) {
+      localStorage.setItem("sabaq", JSON.stringify(value));
+    }
+  }, initial);
   await page.goto("http://localhost/");
   const stored = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("sabaq")!) as typeof initial);
@@ -168,6 +169,9 @@ try {
   const seen = await page.evaluate(() => localStorage.getItem("sabaq.seen")!);
   await page.addInitScript(
     ([plans, sections]) => {
+      if (sessionStorage.getItem("emptyPlan")) {
+        return;
+      }
       localStorage.setItem("sabaq", plans);
       localStorage.setItem("sabaq.seen", sections);
     },
@@ -223,6 +227,49 @@ try {
   assert.equal(await page.getByText("ANT 110 changed from P1 to P2").count(), 0);
   await button("Remove details").click();
   await page.waitForFunction(() => !localStorage.getItem("sabaq.priorities.spring-2027"));
+  await page.route("http://localhost/changes", (route) =>
+    route.fulfill({ path: fileURLToPath(new URL("../dist/index.html", import.meta.url)) }),
+  );
+  await page.route("**/api/changes/**", (route) => {
+    const older = new URL(route.request().url()).searchParams.get("before");
+    const item = older ? economics : course;
+    const published = older ? "2026-12-15T00:00:00Z" : "2026-12-16T00:00:00Z";
+    return route.fulfill({
+      json: {
+        updates: [
+          {
+            published,
+            courses: [
+              { id: item.id, before: older ? { ...item, title: "Old title" } : null, after: item },
+            ],
+          },
+        ],
+        next: older ? null : published,
+      },
+    });
+  });
+  await page.goto("http://localhost/changes");
+  await button("Show older").waitFor();
+  const history = page.getByRole("searchbox", { name: "Search course changes" });
+  await history.fill("econ120");
+  await page.getByRole("heading", { name: "ECON 120" }).waitFor();
+  await history.fill("old title");
+  await page.getByText("Old title").waitFor();
+  await page.getByText("My courses", { exact: true }).click();
+  await page.getByText("No matching changes").waitFor();
+  await history.clear();
+  await page.getByRole("heading", { name: "ANT 110" }).waitFor();
+  await page.evaluate(() => {
+    sessionStorage.setItem("emptyPlan", "true");
+    localStorage.removeItem("sabaq");
+  });
+  await page.reload();
+  await history.fill("econ120");
+  await page.getByText("My courses", { exact: true }).click();
+  await page.getByText("Add courses to a plan to see their changes here.").waitFor();
+  assert.equal(await history.count(), 0);
+  await page.getByText("All courses", { exact: true }).click();
+  assert.equal(await history.inputValue(), "econ120");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

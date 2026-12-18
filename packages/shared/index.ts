@@ -22,10 +22,11 @@ export type Course = {
 };
 export type Rule = { page: number; endPage?: number; context: string; fields: Array<string> };
 const normalize = (s: string) => s.toLowerCase().replaceAll(/\s/g, "");
+export function matchesCourse(c: Pick<Course, "code" | "title">, q: string) {
+  return normalize(c.code + "|" + c.title).includes(normalize(q));
+}
 export function search(c: Course, q: string) {
-  return normalize(
-    [c.code, c.title, ...c.sections.flatMap((s) => s.meetings.map((m) => m.faculty))].join("|"),
-  ).includes(normalize(q));
+  return matchesCourse(c, q) || instructorMatches(c, q).length > 0;
 }
 export function choose(plan: Plan, c: Course, s: Section): Plan {
   const group = new Set(c.sections.filter((x) => x.component === s.component).map((x) => x.id));
