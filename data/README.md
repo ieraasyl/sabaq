@@ -45,6 +45,8 @@ Every snapshot that passes verification is published, whatever the size of the c
 
 After a publication or deploy, compare `version`, `checked` and `changed` at [catalog status](https://sabaq-catalog.ieraasyl.workers.dev/v1/spring-2027.json) and [API terms](https://sabaq.ieraasyl.workers.dev/api/terms), and check that the referenced object returns JSON matching its key. If asset publication fails after D1 activation, the previous snapshot stays public. Rerun `vp run catalog:deploy` or wait for the next sync.
 
-Each run's artifact holds `changes.json`, `previous.json`, `catalog.json` and the source reports for 30 days. A run that fails on an XLS/PDF schedule mismatch archives `mismatches.json` instead, grouped by course, section and weekday, with `differentFields` when exactly one row remains on each side.
+Actions keeps a snapshot for 30 days when the catalog changes or any attempt finds an XLS/PDF mismatch, even if a retry succeeds without changes. Changed snapshots include `changes.json`, `previous.json` and `catalog.json`. Only the last download's source reports are retained.
+
+The first two attempts save disagreements in `attempt-1/mismatches.json` and `attempt-2/mismatches.json` respectively. A third mismatch writes `mismatches.json` at the snapshot root. Each report groups unmatched rows by course, section and weekday and lists `differentFields` when exactly one row remains on each side.
 
 For an authorized rollback, pause the workflow and restore the earlier `data/TERM` directory from Git or a verified artifact. Run `vp run verify spring-2027`, `vp run import:prod spring-2027` and `vp run catalog:deploy`, then check both endpoints. Keep the workflow paused until the registrar corrects its reports, because the next sync republishes them.

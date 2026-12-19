@@ -334,7 +334,9 @@ def test_history_summary_excludes_metadata_and_name_formatting():
     ]
 
 
-def test_final_schedule_mismatch(tmp_path, monkeypatch):
+@pytest.mark.parametrize("recovers", [True, False])
+def test_schedule_mismatch_per_attempt(tmp_path, monkeypatch, recovers):
+    (tmp_path / "manifest.json").write_text("{}")
     monkeypatch.setattr(sync, "download", Mock())
     monkeypatch.setattr(sync, "verify", lambda term, root: (root, None))
     monkeypatch.setattr(sync.time, "sleep", Mock())
@@ -342,16 +344,25 @@ def test_final_schedule_mismatch(tmp_path, monkeypatch):
     attempts = iter(["1", "2", "3"])
 
     def mismatch(folder):
-        assert not (folder / "mismatches.json").exists()
-        importer.reconcile([row], [row[:11] + [next(attempts)] + row[12:]])
+        count = next(attempts)
+        if recovers and count == "3":
+            return sample()
+        importer.reconcile([row], [row[:11] + [count] + row[12:]])
 
     monkeypatch.setattr(sync, "extract", mismatch)
-    with pytest.raises(importer.ScheduleMismatch):
-        prepare(tmp_path, "test", 826)
-    report = json.loads((tmp_path / "mismatches.json").read_text())
-    assert report["xlsOnly"] == report["pdfOnly"] == 1
-    (meeting,) = report["meetings"]
-    assert meeting["differentFields"] == ["enrollment"]
-    assert meeting["xls"][0]["enrollment"] == 0
-    assert meeting["pdf"][0]["enrollment"] == 3
-    assert not (tmp_path / "catalog.json").exists()
+    if recovers:
+        assert prepare(tmp_path, "test", 826) == sample()
+        assert not (tmp_path / "mismatches.json").exists()
+    else:
+        with pytest.raises(importer.ScheduleMismatch):
+            prepare(tmp_path, "test", 826)
+        assert not (tmp_path / "catalog.json").exists()
+
+    for attempt in range(1, 3 if recovers else 4):
+        folder = tmp_path if attempt == 3 else tmp_path / f"attempt-{attempt}"
+        report = json.loads((folder / "mismatches.json").read_text())
+        assert report["xlsOnly"] == report["pdfOnly"] == 1
+        (meeting,) = report["meetings"]
+        assert meeting["differentFields"] == ["enrollment"]
+        assert meeting["xls"][0]["enrollment"] == 0
+        assert meeting["pdf"][0]["enrollment"] == attempt

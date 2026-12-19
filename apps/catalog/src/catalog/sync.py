@@ -60,9 +60,12 @@ def prepare(root, term, term_id):
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
             return catalog
         except (OSError, ValueError) as error:
+            if isinstance(error, ScheduleMismatch):
+                # Keep the final failure at the original artifact path.
+                target = root if attempt == 2 else root / f"attempt-{attempt + 1}"
+                target.mkdir(exist_ok=True)
+                (target / "mismatches.json").write_text(json.dumps(error.report, indent=2) + "\n")
             if attempt == 2:
-                if isinstance(error, ScheduleMismatch):
-                    (root / "mismatches.json").write_text(json.dumps(error.report, indent=2) + "\n")
                 raise
             print(f"Retrying complete snapshot after {error}", flush=True)
             time.sleep(retry_delay(error, attempt))
