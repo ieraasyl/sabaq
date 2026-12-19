@@ -12,12 +12,14 @@ See [README.md](README.md) for local setup. Run commands from the repository roo
 - To preview the production build with local D1, stop the dev servers and run `vp run preview`. Open [localhost:8787](http://localhost:8787). Restart the preview after frontend changes.
 - Use one-line Conventional Commits. Keep changes focused and review the staged diff.
 - Never print or commit secrets. Keep migrations and imports local unless a production rollout is requested.
+- Write [README.md](README.md) for students and visitors: what sabaq does, the live link, the local quickstart and the license. Put development, testing, deployment, secrets and Cloudflare setup in this file, and catalog operations in the [catalog guide](data/README.md).
 
 ## Code boundaries
 
 - `packages/shared` owns plan validation, section selection, conflict detection, calendar layout and [priority matching](packages/shared/priorities.ts). Keep the workflow and the API on the same [registrar schedule](packages/shared/schedule.ts).
 - [apps/api/index.ts](apps/api/index.ts) exports the Hono RPC type consumed by [the web client](apps/web/src/lib/api.ts). Return errors as `{ code, message }` and branch on `code`. Keep Worker bindings in [bindings.d.ts](apps/api/bindings.d.ts).
 - Keep plan names, academic profiles and personal change notices in browser storage. Share links grant read access to frozen selections against the current term catalog for 90 days. Check expiry on every read. The daily Worker trigger removes expired shares.
+- Only creating share links requires [Turnstile](apps/api/turnstile.ts). Loopback hosts use Cloudflare test keys, so local sharing and the Worker integration test need internet access. Unit and browser tests mock verification.
 - Keep Python code in `apps/catalog/src/catalog` and pytest tests in `apps/catalog/tests`. Mark local Worker tests with `@pytest.mark.integration`.
 - Keep the three registrar reports and their manifest together under `data/TERM`, outside public assets. Preserve course and section IDs across imports. Keep unavailable selections in local plans.
 - Use TanStack file routes in `apps/web/src/routes`. Target Baseline Newly Available. Keep the absolute `/og.png` URL in [index.html](apps/web/index.html) aligned with the production hostname.
@@ -37,5 +39,6 @@ Edit the sources and commit the resulting generated files.
 ## Deployments
 
 - [Pushes and pull requests](.github/workflows/release.yml) run checks. Successful pushes to `main` migrate production D1 and deploy [sabaq](https://sabaq.ieraasyl.workers.dev) using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The app serves `apps/web/dist`. The separate static catalog Worker serves only generated public JSON from the [catalog workflow](.github/workflows/catalog.yml).
+- Deployment requires the Worker secrets listed in [wrangler.jsonc](apps/api/wrangler.jsonc). Set them from `apps/api` with `vpx wrangler secret put`. The Turnstile keys come from a Managed widget for the production hostname with pre-clearance off, and the site key is public. The [catalog guide](data/README.md#automatic-checks) covers the dispatch token.
 - For a manual release, authenticate Wrangler to the same personal Cloudflare account with Workers Scripts and D1 edit permissions. Run `vp run ready`, review migration SQL, then run `vp run migrate:prod` and `vp run deploy`.
 - App deployments leave the active catalog in place. Follow the [catalog guide](data/README.md) for first-time setup, updates and rollback. After deployment, check [the terms endpoint](https://sabaq.ieraasyl.workers.dev/api/terms) and open a new share URL directly.
