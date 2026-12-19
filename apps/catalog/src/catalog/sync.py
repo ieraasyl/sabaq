@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 
 from .importer import (
     ROOT,
+    ScheduleMismatch,
     active,
     canonical,
     course_changes,
@@ -60,6 +61,8 @@ def prepare(root, term, term_id):
             return catalog
         except (OSError, ValueError) as error:
             if attempt == 2:
+                if isinstance(error, ScheduleMismatch):
+                    (root / "mismatches.json").write_text(json.dumps(error.report, indent=2) + "\n")
                 raise
             print(f"Retrying complete snapshot after {error}", flush=True)
             time.sleep(retry_delay(error, attempt))

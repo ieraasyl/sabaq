@@ -34,7 +34,14 @@ jobs:
           vp install --frozen-lockfile
           uv sync --project apps/catalog --locked
       - name: Download and reconcile all three reports
-        run: vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"
+        id: prepare
+        run: |
+          if ! vp run sync "$TERM_SLUG" --term-id "$REGISTRAR_ID" --prepare "$RUNNER_TEMP/snapshot"; then
+            if test -f "$RUNNER_TEMP/snapshot/mismatches.json"; then
+              echo "mismatch=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 1
+          fi
       - name: Compare with active D1 and publish any change
         id: release
         env:
@@ -51,8 +58,8 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 30
           done
-      - name: Archive changed snapshot
-        if: always() && steps.release.outputs.changed == 'true'
+      - name: Archive changed or mismatched snapshot
+        if: always() && (steps.release.outputs.changed == 'true' || steps.prepare.outputs.mismatch == 'true')
         uses: actions/upload-artifact@v4
         with:
           name: registrar-${{ env.TERM_SLUG }}-${{ github.run_id }}

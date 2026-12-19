@@ -111,12 +111,45 @@ def records(rows):
             yield meeting + fields
 
 
+class ScheduleMismatch(ValueError):
+    def __init__(self, left, right):
+        xls, pdf = left - right, right - left
+        super().__init__(f"Schedule mismatch: {xls.total()} XLS only, {pdf.total()} PDF only")
+        fields = (
+            "time",
+            "school",
+            "title",
+            "us",
+            "ects",
+            "start",
+            "end",
+            "enrollment",
+            "capacity",
+            "instructor",
+            "room",
+        )
+        groups = {}
+        for source, unmatched in (("xls", xls), ("pdf", pdf)):
+            for record in unmatched.elements():
+                code, section, day = record[:3]
+                group = groups.setdefault(
+                    (code, section, day),
+                    {"course": code, "section": section, "day": day, "xls": [], "pdf": []},
+                )
+                group[source].append(dict(zip(fields, record[3:], strict=True)))
+        for group in groups.values():
+            # Pair only unambiguous meetings. Preserve all other rows with their multiplicity.
+            if len(group["xls"]) == len(group["pdf"]) == 1:
+                group["differentFields"] = [
+                    field for field in fields if group["xls"][0][field] != group["pdf"][0][field]
+                ]
+        self.report = {"xlsOnly": xls.total(), "pdfOnly": pdf.total(), "meetings": list(groups.values())}
+
+
 def reconcile(rows, pdf):
     left, right = Counter(records(rows)), Counter(records(pdf))
     if not left or left != right:
-        raise ValueError(
-            f"Schedule mismatch: {(left - right).total()} XLS only, {(right - left).total()} PDF only"
-        )
+        raise ScheduleMismatch(left, right)
     if any(count > 1 for count in left.values()):
         raise ValueError("Duplicate meeting in registrar data")
 

@@ -332,3 +332,26 @@ def test_history_summary_excludes_metadata_and_name_formatting():
         "- Sections modified: 1",
         "- Rules changed: 1",
     ]
+
+
+def test_final_schedule_mismatch(tmp_path, monkeypatch):
+    monkeypatch.setattr(sync, "download", Mock())
+    monkeypatch.setattr(sync, "verify", lambda term, root: (root, None))
+    monkeypatch.setattr(sync.time, "sleep", Mock())
+    row = ["S", "UG", "A", "1L", "Title", "3", "6", "start", "end", "M", "time", "0", "2", "A", "B"]
+    attempts = iter(["1", "2", "3"])
+
+    def mismatch(folder):
+        assert not (folder / "mismatches.json").exists()
+        importer.reconcile([row], [row[:11] + [next(attempts)] + row[12:]])
+
+    monkeypatch.setattr(sync, "extract", mismatch)
+    with pytest.raises(importer.ScheduleMismatch):
+        prepare(tmp_path, "test", 826)
+    report = json.loads((tmp_path / "mismatches.json").read_text())
+    assert report["xlsOnly"] == report["pdfOnly"] == 1
+    (meeting,) = report["meetings"]
+    assert meeting["differentFields"] == ["enrollment"]
+    assert meeting["xls"][0]["enrollment"] == 0
+    assert meeting["pdf"][0]["enrollment"] == 3
+    assert not (tmp_path / "catalog.json").exists()
