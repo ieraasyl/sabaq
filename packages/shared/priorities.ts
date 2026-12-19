@@ -11,7 +11,12 @@ export type PriorityLabel =
   | "Open to all"
   | "Needs review";
 
-export type PriorityMatch = { label: PriorityLabel; explanation: string };
+export type PriorityMatch = {
+  label: PriorityLabel;
+  explanation: string;
+  /** Groups in the earliest matching tier that apply under every reading. */
+  matchedGroups?: Array<string>;
+};
 
 export const schools = Object.fromEntries<Array<string>>([
   ["GSB", ["Business Administration", "Economics", "Eurasian Business", "Undeclared"]],
@@ -295,6 +300,7 @@ export function matchPriority(cells: Array<string>, profile: Profile): PriorityM
     return {
       label: name(tier),
       explanation: `Matched ${quote(certain.length ? certain : [...winners])}.`,
+      matchedGroups: certain.map((group) => group.source),
     };
   }
 

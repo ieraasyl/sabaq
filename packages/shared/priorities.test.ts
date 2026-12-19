@@ -194,10 +194,12 @@ test("uses the first matching tier and quotes its groups", () => {
   expect(matchPriority(cells, student("SCAI", "Mathematics", 2))).toEqual({
     label: "P1",
     explanation: 'Matched "Mathematics".',
+    matchedGroups: ["Mathematics"],
   });
   expect(matchPriority(cells, student("SSH", "History", 2))).toEqual({
     label: "P2",
     explanation: 'Matched "SSH".',
+    matchedGroups: ["SSH"],
   });
   expect(label(["History", "Physics", "SoE", "SoM"], "SoM", "Nursing", 1)).toBe("P4");
 });
@@ -298,7 +300,7 @@ test("excludes non-degree ND-CC groups from degree profiles", () => {
   expect(result.explanation).toContain("priority override");
   expect(
     matchPriority([`${ndcc}, ${plain}`, "", "", ""], student("SCAI", "Robotics Engineering", 4)),
-  ).toEqual({ label: "P1", explanation: `Matched "${plain}".` });
+  ).toEqual({ label: "P1", explanation: `Matched "${plain}".`, matchedGroups: [plain] });
   expect(label([ndcc, "", "", ""], "SCAI", "Mathematics", 4)).toBe("No matching group");
 });
 

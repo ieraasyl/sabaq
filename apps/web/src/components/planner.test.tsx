@@ -164,7 +164,7 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
   const rulesTab = reload.getByText("Registration rules", { selector: '[role="tab"]' });
   expect(sectionsTab.getAttribute("aria-selected")).toBe("true");
   fireEvent.click(rulesTab);
-  expect(await reload.findByText(/Unresolved reference/)).toBeTruthy();
+  expect(await reload.findByText(/Registration rules unavailable/)).toBeTruthy();
   fireEvent.click(sectionsTab);
   expect(sectionsTab.getAttribute("aria-selected")).toBe("true");
   reload.unmount();

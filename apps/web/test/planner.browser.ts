@@ -218,9 +218,24 @@ try {
   await page.getByRole("option", { name: /ANT 110.*P2/ }).waitFor();
   await page.getByRole("option", { name: /ECON 120.*P3/ }).tap();
   await button("Course details").tap();
+  const details = page.getByRole("dialog");
+  for (const [name, href] of [
+    [/Grade statistics on NuSpace/, "https://courses.nuspace.kz/stats?course=ECON+120"],
+    [/Enrollment history on SeatWatch/, "https://seatwatch.fyi/courses/spring-2027/econ-120/"],
+  ] as const) {
+    const link = details.getByRole("link", { name });
+    await link.tap({ trial: true });
+    assert.equal(await link.getAttribute("href"), href);
+    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.equal(await link.getAttribute("rel"), "noopener noreferrer");
+  }
   await page.getByRole("tab", { name: "Registration rules" }).tap();
-  await page.getByText("My priority / P3").waitFor();
-  await page.getByText("NU requirements report, page 1").waitFor();
+  const myTier = details.locator("dt").filter({ hasText: "Priority 3" });
+  await myTier.getByText("You", { exact: true }).waitFor();
+  assert.deepEqual(await details.locator("dd strong").allTextContents(), ["SCAI"]);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  assert.ok((await center(myTier)).x < (await center(details.locator("dd strong"))).x);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Escape");
   await button("Toggle Sidebar").first().tap();
   await button("My details").tap();
