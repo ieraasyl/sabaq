@@ -3,7 +3,7 @@ import shutil
 
 import pytest
 
-from catalog.importer import ROOT, extract, reconcile, rules, verify
+from catalog.importer import ROOT, clean_instructors, extract, reconcile, rules, verify
 
 TERM = "spring-2027"
 
@@ -58,6 +58,17 @@ def test_orphan_continuations(monkeypatch):
         extract(ROOT / "data" / TERM)
     with pytest.raises(ValueError, match="Ambiguous continuation"):
         rules(ROOT / "data" / TERM / "requirements.pdf")
+
+
+@pytest.mark.parametrize("separator", ["<br> ", "<BR>", "<br/>", "<br />"])
+def test_instructor_breaks(separator):
+    faculty = clean_instructors(f"Surov, Vladimir{separator}Burska, Agata")
+    assert faculty == "Surov, Vladimir Burska, Agata"
+    row = ["S", "UG", "NUSM103", "1Lb", "Lab", "4", "8", "start", "end", "M", "time", "0", "40"]
+    xls = row + [faculty, "Room"]
+    reconcile([xls], [row + ["Surov, VladimirBurska, Agata", "Room"]])
+    with pytest.raises(ValueError, match="Schedule mismatch"):
+        reconcile([xls], [row + ["Surov, Vladimir", "Room"]])
 
 
 def test_reconcile_counts_and_complete_rows():

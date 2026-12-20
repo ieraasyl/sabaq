@@ -32,6 +32,10 @@ def clean(value: object) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
+def clean_instructors(value: str) -> str:
+    return clean(re.sub(r"<br\s*/?>", " ", value, flags=re.IGNORECASE))
+
+
 def tables(file, width):
     with pdfplumber.open(file) as pdf:
         for page in pdf.pages:
@@ -163,6 +167,8 @@ def extract(folder):
         for i in range(3, sheet.nrows)
         if sheet.cell_value(i, 1) == "UG"
     ]
+    for row in rows:
+        row[13] = clean_instructors(row[13])
     pdf = []
     previous = None
     carried = 0
