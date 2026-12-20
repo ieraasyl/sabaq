@@ -46,6 +46,12 @@ function evaluate(catalog: Array<Course>, profile: Profile) {
   );
 }
 
+// Catalog browsing must leave the planner's saved change notices untouched.
+export function savedPriorities(term: string, catalog: Array<Course>) {
+  const settings = restore(term);
+  return settings ? evaluate(catalog, settings.profile) : undefined;
+}
+
 // Keep the original cells so matcher updates cannot masquerade as registrar changes.
 function trackPriorities(seen: History, plans: Array<Plan>, term: string, catalog: Array<Course>) {
   if (!catalog.length) {

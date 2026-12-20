@@ -15,7 +15,7 @@ export type CatalogInfo = {
 type Catalog = {
   info?: CatalogInfo;
   courses: Array<Course>;
-  rules?: Record<string, Array<Rule>>;
+  rules: Record<string, Array<Rule>>;
   asset?: string;
 };
 
@@ -33,13 +33,28 @@ async function download(url: string, timeout = 10_000) {
   return response;
 }
 
-export async function publicCatalog(
-  base: string,
-  term: string,
-  previous?: Catalog,
-): Promise<Catalog> {
+function catalogData(rows: Array<Course & { rules: Array<Rule> }>) {
+  const rules = Object.fromEntries(rows.map((c) => [c.id, c.rules]));
+  const courses = rows.map(({ rules: entries, ...course }) => {
+    const fields = entries.length === 1 ? entries[0].fields : undefined;
+    return fields?.length === 7 ? { ...course, priorities: fields.slice(3) } : course;
+  });
+  return { courses, rules };
+}
+
+async function downloadCourses(asset: string) {
+  const file = await download(origin + "/objects/" + asset + ".json");
+  const bytes = await file.arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if (Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") !== asset) {
+    throw Error("Catalog checksum mismatch");
+  }
+  return catalogData(catalogCourses.parse(JSON.parse(new TextDecoder().decode(bytes))));
+}
+
+async function publicCatalog(term: string, previous?: Catalog): Promise<Catalog> {
   // Fall back promptly on first load, but allow slow refreshes and full course downloads.
-  const url = base + "/v1/" + encodeURIComponent(term) + ".json";
+  const url = origin + "/v1/" + encodeURIComponent(term) + ".json";
   const response = await download(url, previous ? undefined : 2500);
   const status = catalogStatus.parse(await response.json());
   if (status.term !== term) {
@@ -54,25 +69,7 @@ export async function publicCatalog(
     delayed: verificationDelayed(term, checked ?? stamp, Date.now()),
   };
 
-  let courses: Array<Course>;
-  let rules: Record<string, Array<Rule>>;
-  if (previous?.asset === asset && previous.rules) {
-    courses = previous.courses;
-    rules = previous.rules;
-  } else {
-    const file = await download(base + "/objects/" + asset + ".json");
-    const bytes = await file.arrayBuffer();
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    if (Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") !== asset) {
-      throw Error("Catalog checksum mismatch");
-    }
-    const rows = catalogCourses.parse(JSON.parse(new TextDecoder().decode(bytes)));
-    rules = Object.fromEntries(rows.map((c) => [c.id, c.rules]));
-    courses = rows.map(({ rules: entries, ...course }) => {
-      const fields = entries.length === 1 ? entries[0].fields : undefined;
-      return fields?.length === 7 ? { ...course, priorities: fields.slice(3) } : course;
-    });
-  }
+  const { courses, rules } = previous?.asset === asset ? previous : await downloadCourses(asset);
   // Replace all counts together, including numbers that have become unavailable.
   return {
     info,
@@ -109,7 +106,7 @@ async function apiCatalog(term: string, previous?: Catalog): Promise<Catalog> {
   if (!catalog.ok) {
     throw Error("Unable to load courses");
   }
-  return { info, courses: await catalog.json() };
+  return { info, ...catalogData(await catalog.json()) };
 }
 
 // Spread checks from tabs opened at the same time, keeping the five-minute freshness bound.
@@ -125,7 +122,7 @@ export function catalogQuery(term: string) {
         return apiCatalog(term, previous);
       }
       try {
-        return await publicCatalog(origin, term, previous);
+        return await publicCatalog(term, previous);
       } catch (error) {
         // Never turn a failed refresh into a wave of full D1 reads. Keep the
         // validated snapshot, retry with jitter and show a warning if still offline.

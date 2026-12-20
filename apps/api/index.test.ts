@@ -111,7 +111,7 @@ test("groups catalog changes into pages of updates, newest first", async () => {
 
 const openSection = (id: string) => ({ id, component: "L", meetings: [{ enrolled: 0 }] });
 
-test("adds current enrollment to the catalog", async () => {
+test("returns full rules and replaces stale enrollment with current counts", async () => {
   await applyD1Migrations(env.DB, env.MIGRATIONS);
   await env.DB.prepare(
     "INSERT INTO terms(term,version,stamp,enrollment) VALUES ('seats','v','date',?)",
@@ -125,12 +125,14 @@ test("adds current enrollment to the catalog", async () => {
     )
     .run();
   const response = await exports.default.fetch("https://example.org/api/catalog/seats");
-  const [course] =
-    await response.json<
-      Array<{ priorities: Array<string>; sections: Array<ReturnType<typeof openSection>> }>
-    >();
-  expect(course.priorities).toEqual(["SoE", "", "SSH", ""]);
-  expect(course.sections.map((s) => s.meetings[0].enrolled)).toEqual([23, 0]);
+  const [course] = await response.json<
+    Array<{
+      rules: Array<{ fields: Array<string> }>;
+      sections: Array<ReturnType<typeof openSection>>;
+    }>
+  >();
+  expect(course.rules[0].fields).toEqual(["Math", "", "", "SoE", "", "SSH", ""]);
+  expect(course.sections.map((s) => s.meetings[0].enrolled)).toEqual([23, null]);
 });
 
 test("leaves the update after a full page unparsed", async () => {

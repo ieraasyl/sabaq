@@ -18,6 +18,14 @@ test("cross-listed courses use the primary NuSpace code and the combined SeatWat
   ]);
 });
 
+test("a single-letter suffix belongs to the course code on both sites", () => {
+  const nursing = { ...course, code: "NUR 212/L" };
+  expect(courseLinks("spring-2025", nursing).map((link) => link.href)).toEqual([
+    "https://courses.nuspace.kz/stats?course=NUR+212%2FL",
+    "https://seatwatch.fyi/courses/spring-2025/nur-212l/",
+  ]);
+});
+
 test("missing NuSpace courses still link to SeatWatch for the selected term", () => {
   const missing = { ...course, id: "NUSM411B", code: "NUSM 411b" };
   expect(courseLinks("spring-2027", missing).map((link) => link.href)).toEqual([
@@ -32,4 +40,11 @@ test("SeatWatch availability depends on published capacity, not remaining seats"
   const links = courseLinks("spring-2027", { ...course, sections: [zero] });
   expect(links.map((link) => link.site)).toEqual(["NuSpace"]);
   expect(courseLinks("spring-2027", { ...course, sections: [zero, full] })).toHaveLength(2);
+});
+
+test("archived links respect each site's coverage", () => {
+  expect(courseLinks("spring-2024", course).map((link) => link.site)).toEqual(["NuSpace"]);
+  const missing = { ...course, code: "PLS 496", id: "PLS496" };
+  expect(courseLinks("spring-2025", missing)).toEqual([]);
+  expect(courseLinks("fall-2025", missing).map((link) => link.site)).toEqual(["SeatWatch"]);
 });

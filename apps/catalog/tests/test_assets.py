@@ -56,13 +56,11 @@ def test_export_and_enrollment_refresh(tmp_path, source):
     assert len(list(tmp_path.rglob("*.json"))) == 2
 
 
-def test_legacy_catalog_and_incomplete_snapshot(tmp_path, source):
-    course, term = source
-    term.update(version=assets.legacy_digest([course]), enrollment=None)
+def test_incomplete_snapshot_does_not_replace_published_catalog(tmp_path, source):
+    course, _ = source
     assets.export(tmp_path, False)
     status = tmp_path / "v1/spring-2027.json"
     before = status.read_bytes()
-    assert json.loads(before)["enrollment"] == {"ANT110/1L": 1}
     course["title"] = "unexpected"
     with pytest.raises(ValueError, match="Incomplete catalog"):
         assets.export(tmp_path, False)

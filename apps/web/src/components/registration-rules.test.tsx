@@ -1,20 +1,22 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
+import { courseDirectory } from "@/lib/course-directory";
 import RegistrationRules from "./registration-rules";
 
+const term = "spring-2027";
+const course = { id: "TEST", code: "TEST", title: "Test", credits: 6, us: 3, sections: [] };
+const visit = vi.fn();
+
+function directory(fields: Array<string>) {
+  return courseDirectory(term, [course], {
+    TEST: [{ context: "School", page: 3, fields }],
+  });
+}
+
 test("blank fields are omitted without renumbering priorities", () => {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const term = "spring-2027";
-  const id = "TEST";
-  client.setQueryData(
-    ["rules", term, id],
-    [{ context: "School", page: 3, fields: ["A AND B", "", "", "", "Program", "", ""] }],
-  );
+  const fields = ["A AND B", "", "", "", "Program", "", ""];
   const view = render(
-    <QueryClientProvider client={client}>
-      <RegistrationRules term={term} id={id} />
-    </QueryClientProvider>,
+    <RegistrationRules course={course} directory={directory(fields)} visit={visit} />,
   );
   expect(view.getByText("A AND B")).toBeTruthy();
   expect(view.queryByText("Corequisites")).toBeNull();
@@ -29,14 +31,12 @@ test.each(["Needs review", "No matching group"] as const)(
   (label) => {
     const explanation = "Check your program and year.";
     const view = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <RegistrationRules
-          term="spring-2027"
-          id="TEST"
-          priority={{ label, explanation }}
-          provided={[{ context: "School", page: 3, fields: ["", "", "", "SCAI", "", "", ""] }]}
-        />
-      </QueryClientProvider>,
+      <RegistrationRules
+        course={course}
+        visit={visit}
+        priority={{ label, explanation }}
+        directory={directory(["", "", "", "SCAI", "", "", ""])}
+      />,
     );
     expect(view.getByText(label)).toBeTruthy();
     expect(view.getByText(explanation)).toBeTruthy();
@@ -47,31 +47,15 @@ test.each(["Needs review", "No matching group"] as const)(
 );
 
 test("permission instructions are never presented as a first priority group", () => {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const term = "spring-2027";
-  client.setQueryData(
-    ["rules", term, "ANT400"],
-    [
-      {
-        page: 18,
-        fields: [
-          "",
-          "",
-          "",
-          "Instructor's Permission Required. Registration through Add Course form only!",
-          "",
-          "",
-          "",
-        ],
-      },
-    ],
-  );
+  const permission = "Instructor's Permission Required. Registration through Add Course form only!";
   const view = render(
-    <QueryClientProvider client={client}>
-      <RegistrationRules term={term} id="ANT400" />
-    </QueryClientProvider>,
+    <RegistrationRules
+      course={course}
+      directory={directory(["", "", "", permission, "", "", ""])}
+      visit={visit}
+    />,
   );
   expect(view.getByText("Permission required")).toBeTruthy();
   expect(view.queryByText("Priority 1")).toBeNull();
-  expect(view.queryByText(/requirements report|page 18/i)).toBeNull();
+  expect(view.queryByText(/requirements report|page 3/i)).toBeNull();
 });

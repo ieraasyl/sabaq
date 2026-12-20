@@ -1,6 +1,6 @@
 import { days, first, noClasses } from "@sabaq/shared";
 import type { Slot } from "@sabaq/shared";
-import { clock, dayName, instructorNames, roomName } from "@/lib/format";
+import { clock, dayName, instructorNames, roomName, semesterName } from "@/lib/format";
 
 const escapeText = (s: string) =>
   s
@@ -135,9 +135,6 @@ export function prepareCalendar(
       ),
   };
 }
-
-const semesterName = (term: string) =>
-  term.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase());
 
 export function calendar(term: string, items: Array<Slot>, reminder: number | null = null) {
   return serialize(term, calendarSeries(term, items), reminder);

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SIdRouteImport } from './routes/s.$id'
@@ -17,6 +18,11 @@ import { Route as SIdRouteImport } from './routes/s.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogRoute = CatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChangesRoute = ChangesRouteImport.update({
@@ -37,12 +43,14 @@ const SIdRoute = SIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/changes': typeof ChangesRoute
   '/privacy': typeof PrivacyRoute
   '/s/$id': typeof SIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/changes': typeof ChangesRoute
   '/privacy': typeof PrivacyRoute
   '/s/$id': typeof SIdRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/changes': typeof ChangesRoute
   '/privacy': typeof PrivacyRoute
   '/s/$id': typeof SIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/changes' | '/privacy' | '/s/$id'
+  fullPaths: '/' | '/catalog' | '/changes' | '/privacy' | '/s/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/changes' | '/privacy' | '/s/$id'
-  id: '__root__' | '/' | '/changes' | '/privacy' | '/s/$id'
+  to: '/' | '/catalog' | '/changes' | '/privacy' | '/s/$id'
+  id: '__root__' | '/' | '/catalog' | '/changes' | '/privacy' | '/s/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CatalogRoute: typeof CatalogRoute
   ChangesRoute: typeof ChangesRoute
   PrivacyRoute: typeof PrivacyRoute
   SIdRoute: typeof SIdRoute
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalog': {
+      id: '/catalog'
+      path: '/catalog'
+      fullPath: '/catalog'
+      preLoaderRoute: typeof CatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/changes': {
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CatalogRoute: CatalogRoute,
   ChangesRoute: ChangesRoute,
   PrivacyRoute: PrivacyRoute,
   SIdRoute: SIdRoute,

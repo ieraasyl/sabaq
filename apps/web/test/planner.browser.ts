@@ -16,6 +16,16 @@ async function center(el: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+// The opening animation scales the dialog without changing its layout.
+function layoutBox(locator: Locator) {
+  return locator.evaluate((el: HTMLElement) => [
+    el.offsetLeft,
+    el.offsetTop,
+    el.offsetWidth,
+    el.offsetHeight,
+  ]);
+}
+
 const term = "spring-2027";
 const course = {
   priorities: ["Computer Science", "SSH", "", ""],
@@ -41,6 +51,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, hasTouch: true });
   const errors: Array<string> = [];
+  let historyRequests = 0;
+  const schedules: Array<string> = [];
   const economics = {
     ...course,
     id: "ECON120",
@@ -60,13 +72,20 @@ try {
     if (path.startsWith("/api/")) {
       const catalog = includeEconomics ? [course, economics] : [course];
       const json = path.startsWith("/api/catalog/")
-        ? catalog
-        : path.endsWith("/ECON120")
-          ? [{ page: 1, fields: ["", "", "", ...economics.priorities] }]
-          : [];
+        ? catalog.map(({ priorities, ...c }) => ({
+            ...c,
+            rules: [{ page: 1, context: "", fields: ["", "", "", ...priorities] }],
+          }))
+        : [];
       return route.fulfill({ json });
     }
-    const asset = path === "/" ? "index.html" : path.slice(1);
+    if (path.includes("/prerequisite-history-")) {
+      historyRequests++;
+    }
+    if (path.includes("/schedule-")) {
+      schedules.push(path);
+    }
+    const asset = path === "/" || path === "/catalog" ? "index.html" : path.slice(1);
     return route.fulfill({ path: fileURLToPath(new URL("../dist/" + asset, import.meta.url)) });
   });
   await page.addInitScript((value) => {
@@ -195,10 +214,15 @@ try {
   await page.getByRole("checkbox", { name: /Priority 1/ }).check();
   await button("Apply filter").click();
   const search = page.getByRole("combobox", { name: "Search courses" });
+  const searchCatalog = page.getByRole("option", { name: "Search the course catalog" });
   await search.click();
   await page.getByRole("option", { name: /ANT 110.*P1/ }).waitFor();
+  await search.fill("ANT");
+  await page.getByRole("option", { name: /ANT 110.*P1/ }).waitFor();
+  assert.equal(await searchCatalog.count(), 0);
   await search.fill("not a course");
   await page.getByText("No courses found").waitFor();
+  assert.equal(await searchCatalog.count(), 0);
   await search.press("Escape");
   await button("Clear priority filter").click();
   course.priorities = ["SSH", "Computer Science", "", ""];
@@ -210,6 +234,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await button("Toggle Sidebar").first().tap();
+  const catalogLink = page.getByRole("link", { name: "Catalog", exact: true });
+  await catalogLink.tap({ trial: true });
   await button("Registration priority").tap();
   await page.getByRole("checkbox", { name: /Priority 2/ }).check();
   await page.getByRole("checkbox", { name: /Priority 3/ }).check();
@@ -217,6 +243,7 @@ try {
   await search.tap();
   await page.getByRole("option", { name: /ANT 110.*P2/ }).waitFor();
   await page.getByRole("option", { name: /ECON 120.*P3/ }).tap();
+  assert.equal(historyRequests, 0);
   await button("Course details").tap();
   const details = page.getByRole("dialog");
   for (const [name, href] of [
@@ -292,6 +319,277 @@ try {
   await page.goto("http://localhost/");
   await page.getByRole("link", { name: "Privacy" }).click();
   await page.getByRole("heading", { name: "Privacy" }).waitFor();
+
+  // Planner search stays in the active term. Details match the full catalog.
+  const prerequisite = "CSCI 152 Performance and Data Structures (489) (C- and above)";
+  const { priorities, ...baseCourse } = course;
+  const cs = {
+    ...baseCourse,
+    code: "CSCI 152",
+    id: "CSCI152",
+    title: "Performance and Data Structures",
+    rules: [{ page: 1, context: "", fields: ["", "", "", ...priorities] }],
+  };
+  const rows = [
+    {
+      ...baseCourse,
+      rules: [{ page: 1, context: "", fields: [prerequisite, "", "", ...priorities] }],
+    },
+    cs,
+  ];
+  await page.route("**/api/catalog/**", (route) => route.fulfill({ json: rows }));
+  const settingsKey = "sabaq.priorities.spring-2027";
+  await page.evaluate(
+    ({ value, key }) => {
+      localStorage.setItem("sabaq", JSON.stringify(value));
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          profile: { school: "SCAI", program: "Computer Science", year: 3, pending: false },
+          seen: {},
+        }),
+      );
+    },
+    { value: initial, key: settingsKey },
+  );
+  const settings = () => page.evaluate((key) => localStorage.getItem(key), settingsKey);
+  const semester = details.getByRole("combobox", { name: "Semester" });
+  const rulesPanel = details.getByRole("tabpanel", { name: "Registration rules" });
+  function courseLayout() {
+    return Promise.all([
+      layoutBox(details),
+      layoutBox(details.getByRole("button", { name: /^Back\b/ })),
+      layoutBox(details.getByRole("button", { name: /^Forward\b/ })),
+      layoutBox(details.getByRole("button", { name: "Close" })),
+      layoutBox(details.getByRole("heading").first()).then(([x, y]) => [x, y]),
+      layoutBox(details.getByRole("tablist")),
+    ]);
+  }
+  async function checkCsDetails() {
+    const layout = await courseLayout();
+    const requests = schedules.length;
+    assert.equal(await semester.textContent(), "(Spring 2027)");
+    await semester.click();
+    await page.getByRole("option", { name: "Summer 2026" }).click();
+    await details.getByRole("row", { name: /1L Adai Shomanov.*43\/90/ }).waitFor();
+    assert.equal(schedules.length, requests + 1);
+    assert.deepEqual(await courseLayout(), layout);
+    assert.equal(
+      await details.getByRole("link", { name: /Enrollment history/ }).getAttribute("href"),
+      "https://seatwatch.fyi/courses/summer-2026/csci-152/",
+    );
+    await semester.click();
+    await page.getByRole("option", { name: "Spring 2027" }).click();
+    await details.getByText("Grace").waitFor();
+    await details.getByRole("tab", { name: "Registration rules" }).click();
+    await rulesPanel.locator("dt").filter({ hasText: "Priority 2" }).getByText("You").waitFor();
+    assert.deepEqual(await courseLayout(), layout);
+    await button("CSCI 235").click();
+    await details
+      .getByRole("tab", { name: "Registration rules (Fall 2026)", exact: true })
+      .waitFor();
+    await rulesPanel.getByText("Computer Science", { exact: true }).waitFor();
+    assert.deepEqual(await courseLayout(), layout);
+    await details.getByRole("tab", { name: "Sections" }).click();
+    await details.getByRole("heading", { name: "Lectures" }).waitFor();
+    await button("Back to CSCI 152").click();
+    assert.deepEqual(await courseLayout(), layout);
+    await button("Forward to CSCI 235").click();
+    await details.getByRole("heading", { name: "Lectures" }).waitFor();
+    assert.ok(await button("Forward").isDisabled());
+    await button("Back to CSCI 152").click();
+    await rulesPanel.waitFor();
+  }
+  const beforeDetails = historyRequests;
+  await page.goto("http://localhost/");
+  await page.locator(".course-row").click();
+  assert.equal(historyRequests, beforeDetails);
+  await button("Course details").click();
+  await page.getByRole("tab", { name: "Registration rules" }).click();
+  assert.equal(await details.locator("dd").first().textContent(), prerequisite);
+  await button("CSCI 152").press("Enter");
+  await details
+    .locator('[tabindex="-1"]:focus')
+    .filter({ hasText: /^CSCI 152$/ })
+    .waitFor();
+  await details.getByRole("button", { name: "ANT 110", exact: true }).waitFor();
+  await button("CSCI 235").waitFor();
+  await details.getByRole("tab", { name: "Registration rules", exact: true }).waitFor();
+  assert.equal(await rulesPanel.getByText("Spring 2027", { exact: true }).count(), 0);
+  assert.equal(historyRequests, beforeDetails + 1);
+  assert.equal(schedules.length, 0);
+  await details.getByRole("tab", { name: "Sections" }).click();
+  await checkCsDetails();
+  await button("Back to ANT 110").click();
+  await button("CSCI 152").waitFor();
+  await page.keyboard.press("Escape");
+
+  const catalogSearch = page.getByRole("searchbox", { name: "Search catalog" });
+  const beforeInstructorSearch = schedules.length;
+  await search.fill("Grace");
+  await page
+    .getByRole("option", { name: /4L.*Grace/ })
+    .first()
+    .waitFor();
+  await searchCatalog.click();
+  assert.equal(await catalogSearch.inputValue(), "Grace");
+  await button(/CSCI 152.*Spring 2027/).waitFor();
+  assert.equal(schedules.length, beforeInstructorSearch);
+  await page.goBack();
+
+  await search.fill("CSCI");
+  await searchCatalog.waitFor();
+  await search.press("ArrowDown");
+  await search.press("Enter");
+  assert.equal(await catalogSearch.inputValue(), "CSCI");
+  await button(/CSCI 235/).waitFor();
+  await button(/CSCI 437.*Fall 2026/).click();
+  assert.equal(await semester.textContent(), "(Fall 2026)");
+  await details.getByRole("tab", { name: "Registration rules (Spring 2027)" }).click();
+  await button("CSCI 333").waitFor();
+  await button("ROBT 206").click();
+  await rulesPanel.getByRole("button", { name: "CSCI 437" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Back to planner" }).click();
+
+  await search.fill("BIOL 488");
+  await page.getByText("No courses found").waitFor();
+  await searchCatalog.click();
+  await button(/BIOL 488.*Requirements only/).click();
+  await details.getByRole("heading", { name: "Registration rules (Spring 2027)" }).waitFor();
+  await details.getByText("Priority 2").waitFor();
+  assert.equal(await details.getByRole("tab").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Back to planner" }).click();
+  await search.fill("ECON 318");
+  await page.getByText("No courses found").waitFor();
+  assert.deepEqual(await stored(), initial);
+  const savedSettings = await settings();
+  await searchCatalog.click();
+  await button(/ECON 318.*Spring 2025/).waitFor();
+  assert.equal(await catalogSearch.inputValue(), "ECON 318");
+  await catalogSearch.press("Home");
+  await catalogSearch.press("Delete");
+  await catalogSearch.press("e");
+  await page.waitForURL((url) => url.searchParams.get("q") === "eCON 318");
+  await catalogSearch.clear();
+  await page.waitForURL("http://localhost/catalog");
+  await page.reload();
+  assert.equal(await catalogSearch.inputValue(), "");
+  await page.goBack();
+
+  // The catalog can follow links across terms without changing the plan.
+  await catalogLink.click();
+  await page.getByRole("heading", { name: "Course catalog" }).waitFor();
+  assert.equal(await catalogSearch.inputValue(), "");
+  await page.getByRole("listitem").first().waitFor();
+  await page.evaluate(() => window.scrollTo(0, 2400));
+  await catalogSearch.fill("ECON");
+  await page.waitForFunction(() => window.scrollY === 0);
+  await catalogSearch.fill("performance and data");
+  await button(/CSCI 152.*Spring 2027/).click();
+  assert.ok(await button("Back").isDisabled());
+  assert.ok(await button("Forward").isDisabled());
+  await checkCsDetails();
+
+  // Return to the same place in a long rules list, including via a reciprocal link.
+  await page.setViewportSize({ width: 320, height: 720 });
+  await semester.tap();
+  await page.getByRole("option", { name: "Summer 2026" }).tap();
+  await details.getByRole("tab", { name: "Registration rules" }).tap();
+  await button("CSCI 281").scrollIntoViewIfNeeded();
+  const scrollTop = await rulesPanel.evaluate((el) => el.scrollTop);
+  assert.ok(scrollTop > 0);
+  const mobileLayout = await courseLayout();
+  await button("CSCI 281").tap();
+  assert.ok(await button("Forward").isDisabled());
+  assert.deepEqual(await courseLayout(), mobileLayout);
+  await button("Back to CSCI 152").tap();
+  assert.deepEqual(await courseLayout(), mobileLayout);
+  assert.equal(await semester.textContent(), "(Summer 2026)");
+  assert.equal(await rulesPanel.evaluate((el) => el.scrollTop), scrollTop);
+  await button("Forward to CSCI 281").tap();
+  await button("CSCI 152").tap();
+  await button("CSCI 281").waitFor();
+  assert.ok(await button("Back").isDisabled());
+  assert.ok(await button("Forward").isDisabled());
+  assert.equal(await rulesPanel.evaluate((el) => el.scrollTop), scrollTop);
+  await page.keyboard.press("Escape");
+  assert.equal(await catalogSearch.inputValue(), "performance and data");
+
+  await catalogSearch.fill("not a course");
+  await page.getByText("No matching courses").waitFor();
+  await catalogSearch.fill("HST212");
+  await button(/HST 212.*Requirements only/).tap();
+  await details.getByRole("heading", { name: "Registration rules (Fall 2025)" }).waitFor();
+  await details.getByRole("link", { name: /Grade statistics/ }).waitFor();
+  assert.equal(await details.getByRole("tab").count(), 0);
+  assert.equal(await details.getByRole("combobox").count(), 0);
+  await page.keyboard.press("Escape");
+  await catalogSearch.fill("ECON318");
+  await button(/ECON 318.*Spring 2025/).tap();
+  await details
+    .getByRole("row", { name: /1L Rajarshi Bhowal.*09:00 to 10:15.*8.307.*31\/35/ })
+    .waitFor();
+  await details.getByText("Applied Econometrics / 6 ECTS / 3 US credits").waitFor();
+  const compactLayout = await courseLayout();
+  const [, lecturesTop] = await layoutBox(details.getByRole("heading", { name: "Lectures" }));
+  assert.equal(await semester.textContent(), "(Spring 2025)");
+  assert.equal(
+    await details.getByRole("link", { name: /Grade statistics/ }).getAttribute("href"),
+    "https://courses.nuspace.kz/stats?course=ECON+318",
+  );
+  const enrollment = details.getByRole("link", { name: /Enrollment history/ });
+  assert.equal(
+    await enrollment.getAttribute("href"),
+    "https://seatwatch.fyi/courses/spring-2025/econ-318/",
+  );
+  await semester.tap();
+  await page.getByRole("option", { name: "Spring 2024" }).tap();
+  await details
+    .getByRole("row", { name: /1L Rajarshi Bhowal.*12:00 to 13:15.*8.302.*34\/40/ })
+    .waitFor();
+  assert.equal(await enrollment.count(), 0);
+  assert.deepEqual(await courseLayout(), compactLayout);
+  assert.ok(await details.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const rulesTab = details.getByRole("tab", {
+    name: "Registration rules (Fall 2026)",
+    exact: true,
+  });
+  await rulesTab.tap();
+  assert.ok(
+    await rulesTab.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const tab = el.getBoundingClientRect();
+      return (
+        text.left >= tab.left &&
+        text.right <= tab.right &&
+        text.top >= tab.top &&
+        text.bottom <= tab.bottom
+      );
+    }),
+  );
+  assert.equal(await rulesPanel.getByText("Fall 2026", { exact: true }).count(), 0);
+  await details.getByText("Antirequisites").waitFor();
+  const [, firstRuleTop] = await layoutBox(rulesPanel.locator("dt").first());
+  assert.equal(firstRuleTop, lecturesTop);
+  assert.deepEqual(await courseLayout(), compactLayout);
+  await details.getByRole("tab", { name: "Sections" }).tap();
+  assert.equal(await semester.textContent(), "(Spring 2024)");
+  assert.equal(await semester.getAttribute("aria-expanded"), "false");
+  await rulesTab.tap();
+  await semester.tap();
+  await page.getByRole("option", { name: "Spring 2025" }).tap();
+  await details.getByRole("row", { name: /1L Rajarshi Bhowal.*09:00/ }).waitFor();
+  assert.deepEqual(await courseLayout(), compactLayout);
+  await page.keyboard.press("Escape");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.equal(await settings(), savedSettings);
+  await page.getByRole("link", { name: "Back to planner" }).tap();
+  await button("Toggle Sidebar").first().waitFor();
+  assert.deepEqual(await stored(), initial);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -2,15 +2,15 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Alert, AlertDescription, AlertAction } from "@/components/ui/alert";
 import { lazy, Suspense, useEffect, useState, useRef, useMemo } from "react";
 import { flushSync } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { choose, conflictsFor, courseColors, slots } from "@sabaq/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { choose, conflictsFor, courseColors, maxPlanCourses, slots } from "@sabaq/shared";
 import type { Course, Plan, Section } from "@sabaq/shared";
 import { sameClasses } from "@sabaq/shared/changes";
 import { Spinner } from "@/components/ui/spinner";
 import type { SectionRef } from "@sabaq/shared/scheduling";
 import { Crop, WandSparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { catalogQuery } from "@/lib/catalog";
+import { useCourseDirectory } from "@/hooks/use-course-directory";
 import { CalendarExport } from "./calendar-export";
 import { exportPng } from "@/lib/export";
 import { usePlans } from "@/hooks/use-plans";
@@ -68,7 +68,8 @@ export function Planner({ shared }: { shared?: Plan }) {
   const displayed = generated ?? plan;
   const { courses } = displayed;
   const readonly = !!shared || !!session;
-  const catalog = useQuery(catalogQuery(term));
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const { catalog, directory } = useCourseDirectory(term, detailsOpen);
   const all = catalog.data?.courses ?? [];
   const queryClient = useQueryClient();
   const version = catalog.data?.info?.version;
@@ -77,9 +78,7 @@ export function Planner({ shared }: { shared?: Plan }) {
     const prior = lastVersion.current;
     lastVersion.current = version;
     if (prior && version && prior !== version) {
-      for (const key of ["rules", "changes"]) {
-        void queryClient.invalidateQueries({ queryKey: [key, term] });
-      }
+      void queryClient.invalidateQueries({ queryKey: ["changes", term] });
     }
   }, [queryClient, term, version]);
   const { changes, dismiss } = useSeenSections({
@@ -201,7 +200,13 @@ export function Planner({ shared }: { shared?: Plan }) {
         retry={() => void catalog.refetch()}
         open={(id, section) => {
           if (!readonly && id && !courses.some((x) => x.id === id)) {
-            edit({ courses: [...courses, { id, sections: [] }] });
+            if (courses.length >= maxPlanCourses) {
+              tell(`A plan can hold up to ${maxPlanCourses} courses.`);
+              return;
+            }
+            if (!edit({ courses: [...courses, { id, sections: [] }] })) {
+              return;
+            }
           }
           show("");
           if (section) {
@@ -342,10 +347,10 @@ export function Planner({ shared }: { shared?: Plan }) {
               key={active + "/" + current.id}
               details={
                 <CourseDetails
-                  priority={priorities.results.get(current.id)}
-                  rules={catalog.data?.rules?.[current.id]}
                   current={current}
-                  term={term}
+                  directory={directory}
+                  priorities={priorities.results}
+                  onOpenChange={setDetailsOpen}
                 />
               }
               course={current}

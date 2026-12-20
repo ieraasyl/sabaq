@@ -101,3 +101,6 @@ export const componentLabels = new Map(
 );
 const requirements = ["Prerequisites", "Corequisites", "Antirequisites"];
 export const ruleLabel = (index: number) => requirements[index] ?? "Priority " + (index - 2);
+
+export const semesterName = (term: string) =>
+  term.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase());

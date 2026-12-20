@@ -59,8 +59,8 @@ class Requirement(TypedDict):
     fields: list[str]
 
 
-def rules(file: Path) -> dict[str, list[Requirement]]:
-    groups: defaultdict[str, list[Requirement]] = defaultdict(list)
+def requirement_rows(file: Path) -> list[tuple[str, str, Requirement]]:
+    rows: list[tuple[str, str, Requirement]] = []
     last: Requirement | None = None
     school = heading = ""
     for page, row in tables(file, 12):
@@ -73,7 +73,7 @@ def rules(file: Path) -> dict[str, list[Requirement]]:
                 "context": f"{school} / {heading}",
                 "fields": row[5:],
             }
-            groups[key(row[1])].append(last)
+            rows.append((row[1], row[2], last))
         elif not row[0]:
             if last is None or any(row[1:5]):
                 raise ValueError(f"Ambiguous continuation p.{page}")
@@ -85,6 +85,13 @@ def rules(file: Path) -> dict[str, list[Requirement]]:
         else:
             last = None
             heading = row[0]
+    return rows
+
+
+def rules(file: Path) -> dict[str, list[Requirement]]:
+    groups: defaultdict[str, list[Requirement]] = defaultdict(list)
+    for code, _, rule in requirement_rows(file):
+        groups[key(code)].append(rule)
     return groups
 
 
@@ -158,10 +165,8 @@ def reconcile(rows, pdf):
         raise ValueError("Duplicate meeting in registrar data")
 
 
-def extract(folder):
-    sheet = xlrd.open_workbook(
-        str(folder / "schedule.xls"), ignore_workbook_corruption=True
-    ).sheet_by_index(0)
+def schedule_rows(path: Path):
+    sheet = xlrd.open_workbook(str(path), ignore_workbook_corruption=True).sheet_by_index(0)
     rows = [
         list(map(clean, sheet.row_values(i)))
         for i in range(3, sheet.nrows)
@@ -169,25 +174,10 @@ def extract(folder):
     ]
     for row in rows:
         row[13] = clean_instructors(row[13])
-    pdf = []
-    previous = None
-    carried = 0
-    for page, r in tables(folder / "schedule.pdf", 15):
-        if r[1] == "Level":
-            continue
-        if not any(r[:9]) and r[10]:
-            if previous is None:
-                raise ValueError(f"Schedule continuation without a section on page {page}")
-            r = previous[:9] + r[9:11] + previous[11:]
-            if r[1] == "UG":
-                carried += len(list(expand(r)))
-        else:
-            previous = r
-        if r[1] == "UG":
-            pdf.append(r)
-    print("PDF continuations", carried)
-    reconcile(rows, pdf)
-    refs = rules(folder / "requirements.pdf")
+    return rows
+
+
+def schedule_courses(rows):
     catalog = {}
     for row in rows:
         code, section, title, us, ects, start, end, days, time, enr, cap, faculty, room = row[2:]
@@ -235,6 +225,33 @@ def extract(folder):
                     "capacity": float(cap) if cap else None,
                 }
             )
+    for course in catalog.values():
+        course["sections"] = list(course["sections"].values())
+    return list(catalog.values())
+
+
+def extract(folder):
+    rows = schedule_rows(folder / "schedule.xls")
+    pdf = []
+    previous = None
+    carried = 0
+    for page, r in tables(folder / "schedule.pdf", 15):
+        if r[1] == "Level":
+            continue
+        if not any(r[:9]) and r[10]:
+            if previous is None:
+                raise ValueError(f"Schedule continuation without a section on page {page}")
+            r = previous[:9] + r[9:11] + previous[11:]
+            if r[1] == "UG":
+                carried += len(list(expand(r)))
+        else:
+            previous = r
+        if r[1] == "UG":
+            pdf.append(r)
+    print("PDF continuations", carried)
+    reconcile(rows, pdf)
+    refs = rules(folder / "requirements.pdf")
+    catalog = schedule_courses(rows)
     print(
         "Rows, labels, blank days, rule rows",
         len(rows),
@@ -242,8 +259,7 @@ def extract(folder):
         sum(not r[9] for r in rows),
         sum(map(len, refs.values())),
     )
-    for course in catalog.values():
-        course["sections"] = list(course["sections"].values())
+    for course in catalog:
         matches = refs.pop(key(course["code"]), [])
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one requirements record for {course['code']}")
@@ -251,7 +267,7 @@ def extract(folder):
             raise ValueError(f"Requirements title or credit mismatch for {course['code']}")
         course["rules"] = matches
     print("Reference only", {k: [r["page"] for r in v] for k, v in refs.items()})
-    return list(catalog.values())
+    return catalog
 
 
 def canonical(catalog):

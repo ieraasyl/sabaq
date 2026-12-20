@@ -33,6 +33,11 @@ export function restore() {
     return null;
   }
 }
+export function activeTerm() {
+  const { plans, active } = restore() ?? initial;
+  return plans[active].term;
+}
+
 export function persist(library: Library) {
   localStorage.setItem("sabaq", JSON.stringify(library));
 }

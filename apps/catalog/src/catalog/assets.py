@@ -15,18 +15,6 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
 
 
-def legacy_digest(courses):
-    # Versions imported before enrollment was split out hashed the original meeting counts.
-    data = {}
-    for course in courses:
-        sections = {}
-        for s in course["sections"]:
-            meetings = sorted(s["meetings"], key=lambda m: json.dumps(m, sort_keys=True))
-            sections[s["id"]] = dict(s, meetings=meetings)
-        data[course["id"]] = dict(course, sections=sections)
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-
-
 def export(destination: Path, remote: bool):
     terms = query(
         remote,
@@ -48,18 +36,15 @@ def export(destination: Path, remote: bool):
             AND version={quote(version)} ORDER BY id""",
         )
         courses = [dict(json.loads(r["details"]), rules=json.loads(r["rules"])) for r in rows]
-        if not courses or (digest(courses) != version and legacy_digest(courses) != version):
+        if not courses or digest(courses) != version:
             raise ValueError(f"Incomplete catalog for {term}")
 
         # A verified check may update enrollment without changing the structural version.
-        counts = json.loads(info["enrollment"]) if info["enrollment"] is not None else {}
+        counts = json.loads(info["enrollment"] or "{}")
         for course in courses:
             for section in course["sections"]:
                 for meeting in section["meetings"]:
-                    previous = meeting.get("enrolled")
                     meeting["enrolled"] = None
-                    if previous is not None and info["enrollment"] is None:
-                        counts[f"{course['id']}/{section['id']}"] = int(previous)
         body = encode(courses)
         key = hashlib.sha256(body).hexdigest()
         files[f"objects/{key}.json"] = body

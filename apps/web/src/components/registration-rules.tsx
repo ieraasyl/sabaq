@@ -1,10 +1,8 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
-import { useQuery } from "@tanstack/react-query";
 import { ruleLabel } from "@/lib/format";
-import { rulesQuery } from "@/lib/queries";
-import type { Rule } from "@sabaq/shared";
+import { Button } from "@/components/ui/button";
+import type { CatalogEntry, Directory } from "@/lib/course-directory";
 import type { PriorityMatch } from "@sabaq/shared/priorities";
 
 function highlightGroups(value: string, groups: Array<string>) {
@@ -19,37 +17,57 @@ function highlightGroups(value: string, groups: Array<string>) {
   );
 }
 
-export default function RegistrationRules({
-  term,
-  id,
-  provided,
-  priority,
-}: {
-  term: string;
-  id: string;
-  provided?: Array<Rule>;
-  priority?: PriorityMatch;
-}) {
-  const query = useQuery({ ...rulesQuery(term, id), enabled: !provided });
-  const rules = provided ?? query.data;
-  if (!rules && !query.isError) {
-    return <Spinner aria-label="Loading rules" />;
+type Navigation = { directory: Directory; visit: (id: string) => void };
+
+function CourseLink({ id, code, visit }: { id: string; code: string; visit: Navigation["visit"] }) {
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="h-auto p-0 align-baseline whitespace-normal underline"
+      onClick={() => visit(id)}
+    >
+      {code}
+    </Button>
+  );
+}
+
+function linkCourses(value: string, source: string, { directory, visit }: Navigation) {
+  const parts = [];
+  let offset = 0;
+  for (const { course, code, start } of directory.references(value, source)) {
+    parts.push(
+      value.slice(offset, start),
+      <CourseLink key={start} id={course.id} code={code} visit={visit} />,
+    );
+    offset = start + code.length;
   }
-  if (rules?.length !== 1) {
+  parts.push(value.slice(offset));
+  return parts;
+}
+
+export default function RegistrationRules({
+  course,
+  priority,
+  ...navigation
+}: Navigation & { course: CatalogEntry; priority?: PriorityMatch }) {
+  const { id } = course;
+  const live = "sections" in course;
+  const fields = navigation.directory.ruleFields(course);
+  if (live && !fields) {
     return (
-      <Alert variant={rules ? "default" : "destructive"}>
+      <Alert>
         <AlertDescription>
           Registration rules unavailable. Check with the NU Registrar.
         </AlertDescription>
       </Alert>
     );
   }
-  const r = rules[0];
-  const entries: Array<{ label: string; value: string; mine?: boolean }> = [];
+  const entries: Array<{ label: string; value: React.ReactNode; mine?: boolean }> = [];
   if (priority?.label === "Needs review" || priority?.label === "No matching group") {
     entries.push({ label: priority.label, value: priority.explanation });
   }
-  for (const [index, value] of r.fields.entries()) {
+  for (const [index, value] of (fields ?? []).entries()) {
     if (!value.trim()) {
       continue;
     }
@@ -57,12 +75,38 @@ export default function RegistrationRules({
       index >= 3 && value.startsWith("Instructor's Permission Required")
         ? "Permission required"
         : ruleLabel(index);
-    entries.push({ label, value, mine: index >= 3 && priority?.label === `P${index - 2}` });
+    entries.push({
+      label,
+      value: index < 3 ? linkCourses(value, id, navigation) : value,
+      mine: index >= 3 && priority?.label === `P${index - 2}`,
+    });
   }
-  if (r.fields.length === 7 && r.fields.slice(3).every((value) => !value.trim())) {
+  if (fields?.length === 7 && fields.slice(3).every((value) => !value.trim())) {
     entries.push({ label: "Priority", value: "Open to all (blank priorities)" });
   }
-  return entries.length ? (
+  const related = navigation.directory.related.get(id);
+  if (related) {
+    entries.push({
+      label: "Listed as a prerequisite for",
+      value: (
+        <ul className="grid gap-1.5">
+          {[...related].map((course) => (
+            <li key={course.id}>
+              <CourseLink id={course.id} code={course.code} visit={navigation.visit} />{" "}
+              {course.title}
+              {!("sections" in course) && course.listing && (
+                <span className="text-xs text-muted-foreground"> ({course.listing.term})</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ),
+    });
+  }
+  if (!entries.length) {
+    return live ? <p>No requirements or priorities listed.</p> : null;
+  }
+  return (
     <dl className="divide-y">
       {entries.map(({ label, value, mine }) => (
         <div
@@ -78,7 +122,7 @@ export default function RegistrationRules({
             )}
           </dt>
           <dd className="whitespace-pre-line">
-            {mine && priority?.matchedGroups
+            {mine && typeof value === "string" && priority?.matchedGroups
               ? highlightGroups(value, priority.matchedGroups)
               : value}
             {label === "Priority" && (
@@ -98,7 +142,5 @@ export default function RegistrationRules({
         </div>
       ))}
     </dl>
-  ) : (
-    <p>No requirements or priorities listed.</p>
   );
 }

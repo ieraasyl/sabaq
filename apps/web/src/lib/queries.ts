@@ -19,18 +19,6 @@ export function changesQuery(term: string) {
     getNextPageParam: (page) => page.next,
   });
 }
-export function rulesQuery(term: string, id: string) {
-  return queryOptions({
-    queryKey: ["rules", term, id],
-    queryFn: async () => {
-      const response = await api.rules[":term"][":id"].$get({ param: { term, id } });
-      if (!response.ok) {
-        throw Error("Unable to load rules");
-      }
-      return response.json();
-    },
-  });
-}
 
 export function sharedPlanQuery(id: string) {
   return queryOptions({
