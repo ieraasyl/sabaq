@@ -340,14 +340,14 @@ def test_schedule_mismatch_per_attempt(tmp_path, monkeypatch, recovers):
     monkeypatch.setattr(sync, "download", Mock())
     monkeypatch.setattr(sync, "verify", lambda term, root: (root, None))
     monkeypatch.setattr(sync.time, "sleep", Mock())
-    row = ["S", "UG", "A", "1L", "Title", "3", "6", "start", "end", "M", "time", "0", "2", "A", "B"]
+    row = ["S", "UG", "A", "1L", "Title", "3", "6", "start", "end", "M", "time", "0", "4", "A", "B"]
     attempts = iter(["1", "2", "3"])
 
     def mismatch(folder):
         count = next(attempts)
         if recovers and count == "3":
             return sample()
-        importer.reconcile([row], [row[:11] + [count] + row[12:]])
+        importer.reconcile([row], [row[:11] + ["1", count] + row[13:]])
 
     monkeypatch.setattr(sync, "extract", mismatch)
     if recovers:
@@ -363,6 +363,6 @@ def test_schedule_mismatch_per_attempt(tmp_path, monkeypatch, recovers):
         report = json.loads((folder / "mismatches.json").read_text())
         assert report["xlsOnly"] == report["pdfOnly"] == 1
         (meeting,) = report["meetings"]
-        assert meeting["differentFields"] == ["enrollment"]
-        assert meeting["xls"][0]["enrollment"] == 0
-        assert meeting["pdf"][0]["enrollment"] == attempt
+        assert meeting["differentFields"] == ["capacity"]
+        assert meeting["xls"][0]["capacity"] == 4
+        assert meeting["pdf"][0]["capacity"] == attempt

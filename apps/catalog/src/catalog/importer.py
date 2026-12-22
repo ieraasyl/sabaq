@@ -112,11 +112,11 @@ def date(s):
 
 
 def records(rows):
-    # Compare whole meetings, including multiplicity and continuation fields.
+    # Enrollment can change between exports. Only the workbook supplies it.
     for row in rows:
         fields = tuple(
-            float(row[i]) if i in (5, 6, 11, 12) and row[i] else key(row[i])
-            for i in (0, 4, 5, 6, 7, 8, 11, 12, 13, 14)
+            float(row[i]) if i in (5, 6, 12) and row[i] else key(row[i])
+            for i in (0, 4, 5, 6, 7, 8, 12, 13, 14)
         )
         for meeting in expand(row):
             yield meeting + fields
@@ -134,7 +134,6 @@ class ScheduleMismatch(ValueError):
             "ects",
             "start",
             "end",
-            "enrollment",
             "capacity",
             "instructor",
             "room",

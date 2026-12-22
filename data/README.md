@@ -40,7 +40,7 @@ To test locally, run `vp run catalog:assets --dry-run`, or `vp run catalog:asset
 
 ## Automatic checks
 
-The [Worker](../apps/api/wrangler.jsonc) runs hourly and dispatches the [catalog workflow](../.github/workflows/catalog.yml) when the [registrar schedule](../packages/shared/schedule.ts) says a check is due. Manual runs bypass the schedule. Every sync records enrollment, and every successful one publishes a fresh snapshot.
+The [Worker](../apps/api/wrangler.jsonc) runs hourly and dispatches the [catalog workflow](../.github/workflows/catalog.yml) when the [registrar schedule](../packages/shared/schedule.ts) says a check is due. Manual runs bypass the schedule. Enrollment can change between exports, so the sync reads it from the XLS and ignores it when comparing meetings with the PDF. Every sync records enrollment, and every successful one publishes a fresh snapshot.
 
 Dispatch uses the `CATALOG_DISPATCH_TOKEN` Worker secret: a fine-grained GitHub token limited to `ieraasyl/sabaq` with Actions read and write access. Set or rotate it from `apps/api` with `vpx wrangler secret put CATALOG_DISPATCH_TOKEN`. Local development needs no token.
 

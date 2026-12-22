@@ -73,6 +73,10 @@ def test_instructor_breaks(separator):
 
 def test_reconcile_counts_and_complete_rows():
     row = ["S", "UG", "A", "1L", "Title", "3", "6", "start", "end", "M", "time", "0", "2", "A", "B"]
+    changed_enrollment = row[:11] + ["1"] + row[12:]
+    reconcile([row], [changed_enrollment])
+    with pytest.raises(ValueError, match="Duplicate meeting"):
+        reconcile([row, changed_enrollment], [row, changed_enrollment])
     other = row[:-2] + ["C", "D"]
     reconcile([row, other], [other, row])
     with pytest.raises(ValueError):
