@@ -1,10 +1,15 @@
 import { expect, test, vi } from "vite-plus/test";
 import { render, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createAgent } from "@ui-sdk/react/agent";
 import { Planner } from "./planner";
 import { restore } from "@/lib/storage";
 import { meeting } from "@/lib/meeting.fixture";
 import type { Plan } from "@sabaq/shared";
+
+const navigate = vi.fn();
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
+
 const course = {
   id: "ANT110",
   code: "ANT 110",
@@ -20,8 +25,8 @@ const course = {
 test("preview, selection, conflicts, reload and isolated shared preview", async () => {
   const client = new QueryClient();
   const term = "spring-2027";
-  client.setQueryData(["rules", term, "ANT110"], []);
   client.setQueryData(["catalog", term], {
+    rules: { ANT110: [] },
     courses: [course, { ...course, id: "TEST", code: "TEST" }],
     info: {
       term,
@@ -71,7 +76,6 @@ test("preview, selection, conflicts, reload and isolated shared preview", async 
       target: { value: code },
     });
     await view.findByText(code);
-    fireEvent.keyDown(view.getByRole("combobox", { name: "Search courses" }), { key: "ArrowDown" });
     fireEvent.keyDown(view.getByRole("combobox", { name: "Search courses" }), { key: "Enter" });
     await view.findByRole("group", { name: code + " sections" });
   }
@@ -196,8 +200,10 @@ test("search reveals later courses by scrolling and by keyboard after changing q
   search("TEST");
   const list = await view.findByRole("listbox", { hidden: true });
   expect(view.queryByText("TEST 14")).toBeNull();
+  expect(view.queryByText("Search the course catalog")).toBeNull();
   fireEvent.scroll(list);
   expect(await view.findByText("TEST 14")).toBeTruthy();
+  expect(list.lastElementChild?.textContent).toBe("Search the course catalog");
   search("TEST 0");
   search("TEST");
   await waitFor(() => expect(view.queryByText("TEST 14")).toBeNull());
@@ -205,6 +211,10 @@ test("search reveals later courses by scrolling and by keyboard after changing q
     fireEvent.keyDown(input, { key: "ArrowDown" });
   }
   expect(await view.findByText("TEST 14")).toBeTruthy();
+  const choices = await createAgent().query({ within: "Search courses" });
+  expect(JSON.stringify(choices)).toContain("Search the course catalog");
+  fireEvent.click(view.getByText("Search the course catalog"));
+  expect(navigate).toHaveBeenCalledWith({ to: "/catalog", search: { q: "TEST" } });
 });
 
 test("older plans retain selected sections when restored", () => {
@@ -303,6 +313,7 @@ test("a new catalog version refreshes open tabs and reports changed classes", as
   );
   const moved = {
     ...course,
+    rules: [],
     sections: course.sections.map((s) =>
       s.id === "2L" ? { ...s, meetings: [{ ...meeting, day: "F" }] } : s,
     ),
@@ -328,4 +339,38 @@ test("a new catalog version refreshes open tabs and reports changed classes", as
   fireEvent.click(notice.getByRole("button", { name: "Dismiss changes" }));
   expect(view.queryByRole("region", { name: "Plan changes" })).toBeNull();
   expect(event.hasAttribute("data-changed")).toBe(false);
+});
+
+test("adding a course beyond the plan limit keeps the saved plan intact", async () => {
+  const term = "spring-2027";
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const catalog = Array.from({ length: 51 }, (_, i) => ({
+    ...course,
+    id: "TEST" + (100 + i),
+    code: "TEST " + (100 + i),
+  }));
+  client.setQueryData(["catalog", term], { courses: catalog });
+  const library = {
+    active: 0,
+    plans: [
+      {
+        term,
+        name: "Full",
+        courses: catalog
+          .slice(0, 50)
+          .map((c, i) => ({ id: c.id, sections: i === 0 ? ["1L"] : [] })),
+      },
+    ],
+  };
+  localStorage.setItem("sabaq", JSON.stringify(library));
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Planner />
+    </QueryClientProvider>,
+  );
+  const input = view.getByRole("combobox", { name: "Search courses" });
+  fireEvent.input(input, { target: { value: "TEST150" } });
+  fireEvent.click(await view.findByRole("option", { name: /TEST 150/ }));
+  expect(await view.findByText(/A plan can hold up to 50 courses/)).toBeTruthy();
+  expect(restore()).toEqual(library);
 });

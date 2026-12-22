@@ -113,14 +113,13 @@ try {
       if (pathname === "/api/terms") {
         const stamp = new Date().toISOString();
         return route.fulfill({
-          json: [{ term, stamp, checked: stamp, changed: null, version: "legacy", delayed: false }],
+          json: [{ term, stamp, checked: stamp, changed: null, version: "api", delayed: false }],
         });
       }
       if (pathname === "/api/catalog/" + term) {
-        const { id, code, title, credits, us, sections } = course;
-        const section = { ...sections[0], meetings: [{ ...meeting, enrolled: 7 }] };
+        const section = { ...course.sections[0], meetings: [{ ...meeting, enrolled: 7 }] };
         return route.fulfill({
-          json: [{ id, code, title, credits, us, sections: [section] }],
+          json: [{ ...course, sections: [section] }],
         });
       }
       if (pathname === "/api/plans") {

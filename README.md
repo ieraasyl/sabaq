@@ -4,6 +4,8 @@
 
 Build a weekly timetable for your undergraduate courses at Nazarbayev University. Choose sections or generate schedules around your preferred times. Spot overlaps and save alternative plans in your browser.
 
+Search the planner for this semester’s courses, or open **Catalog** in the sidebar to include past courses. From either page, open course details to compare instructors and class times across semesters or explore related courses in **Registration rules**.
+
 Check your registration priorities and see when the registrar changes a course in your plan. Your academic details stay in your browser. Confirm registration access, linked sections and seats with NU.
 
 Share a read-only copy with a friend. The link keeps your section choices fixed for 90 days and shows the latest catalog details. Your plan name stays on your device.

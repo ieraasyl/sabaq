@@ -29,7 +29,7 @@ def test_reimport_preserves_catalog_and_share(tmp_path):
     path = "catalog/" + TERM
     before = api(path)
     assert len(before) == 430
-    assert api("rules/" + TERM + "/BBA314") == next(c["rules"] for c in catalog if c["id"] == "BBA314")
+    assert {c["id"]: c["rules"] for c in before} == {c["id"]: c["rules"] for c in catalog}
     plan = {
         "term": TERM,
         "courses": [{"id": "CSCI152", "sections": ["1L", "10Lb"]}, {"id": "ANT110", "sections": []}],
@@ -39,14 +39,11 @@ def test_reimport_preserves_catalog_and_share(tmp_path):
     assert api(path) == before
     assert api("plans/" + token) == plan
 
-    # Browser reconstruction must agree with all legacy API courses, including priorities.
+    # The static catalog and the API must agree after applying current enrollment.
     export(tmp_path, False)
     status = json.loads((tmp_path / f"v1/{TERM}.json").read_bytes())
     rows = json.loads((tmp_path / f"objects/{status['asset']}.json").read_bytes())
     for course in rows:
-        rules = course.pop("rules")
-        if len(rules) == 1 and len(rules[0]["fields"]) == 7:
-            course["priorities"] = rules[0]["fields"][3:]
         for section in course["sections"]:
             count = status["enrollment"].get(f"{course['id']}/{section['id']}")
             for meeting in section["meetings"]:

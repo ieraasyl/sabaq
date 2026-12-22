@@ -2,7 +2,9 @@ import { PriorityControls } from "./priority-controls";
 import type { Priorities } from "@/hooks/use-priorities";
 import type { CatalogInfo } from "@/lib/catalog";
 import { useMemo, useState } from "react";
-import { CalendarDays, Search, X } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ComboboxStatus } from "@ui-sdk/react/combobox";
+import { ArrowRight, CalendarDays, Search, X } from "lucide-react";
 import { instructorMatches, search } from "@sabaq/shared";
 import type { Course, Plan } from "@sabaq/shared";
 import { eventFill, instructorLabel } from "@/lib/format";
@@ -24,7 +26,6 @@ import {
   ComboboxInput,
   ComboboxList,
   ComboboxContent,
-  ComboboxEmpty,
   ComboboxItem,
 } from "@/components/ui/combobox";
 import { InputGroupAddon } from "@/components/ui/input-group";
@@ -42,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Separator } from "@/components/ui/separator";
 
 const pageSize = 12;
+const catalogOption = "/catalog";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -125,6 +127,8 @@ export function CourseSidebar({
   const { results: matches } = priorities;
   const [q, setQuery] = useState("");
   const [limit, setLimit] = useState(pageSize);
+  const navigate = useNavigate();
+  const text = q.trim();
   function query(value: string) {
     setQuery(value);
     setLimit(pageSize);
@@ -132,22 +136,24 @@ export function CourseSidebar({
   const { isMobile, open: sidebarOpen, setOpenMobile } = useSidebar();
   const results = useMemo(
     () =>
-      q.trim() || selected.length
+      text || selected.length
         ? catalog.filter(
             (c) =>
               (!selected.length || selected.includes(matches.get(c.id)?.label ?? "")) &&
-              (!q.trim() || search(c, q)),
+              (!text || search(c, text)),
           )
         : [],
-    [catalog, q, selected, matches],
+    [catalog, text, selected, matches],
   );
   const visible = results.slice(0, limit);
+  const showCatalogSearch =
+    text && !selected.length && catalog.length > 0 && results.length <= limit;
   function loadMore() {
     if (limit < results.length) {
       setLimit(limit + pageSize);
     }
   }
-  function navigate(id: string, section?: string) {
+  function openCourse(id: string, section?: string) {
     query("");
     setBrowse(false);
     if (isMobile) {
@@ -158,11 +164,17 @@ export function CourseSidebar({
   return (
     <Sidebar>
       <SidebarHeader className="gap-0 px-4 py-0">
-        <div className="flex h-14 items-center justify-between">
+        <div className="flex h-14 items-center gap-1">
           <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
             <CalendarDays />
             sabaq
           </h1>
+          <a
+            className="ml-auto p-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+            href="/catalog"
+          >
+            Catalog
+          </a>
           {(isMobile || sidebarOpen) && <SidebarTrigger />}
         </div>
         {!readonly && (
@@ -177,7 +189,7 @@ export function CourseSidebar({
               autoHighlight
               value={null}
               query={q}
-              open={!!q.trim() || (browse && !!selected.length)}
+              open={!!text || (browse && !!selected.length)}
               onOpenChange={(next) => {
                 setBrowse(next);
                 if (!next) {
@@ -190,9 +202,11 @@ export function CourseSidebar({
                 }
               }}
               onValueChange={(value) => {
-                if (typeof value === "string") {
+                if (value === catalogOption) {
+                  void navigate({ to: catalogOption, search: { q: text } });
+                } else if (typeof value === "string") {
                   const [id, section] = value.split("/");
-                  navigate(id, section);
+                  openCourse(id, section);
                 }
               }}
             >
@@ -212,9 +226,11 @@ export function CourseSidebar({
                   <Search />
                 </InputGroupAddon>
               </ComboboxInput>
-              <ComboboxContent>
+              <ComboboxContent className="max-md:min-w-60">
                 {!results.length && (
-                  <ComboboxEmpty className="flex">No courses found</ComboboxEmpty>
+                  <ComboboxStatus className="py-2 text-center text-sm text-muted-foreground">
+                    No courses found
+                  </ComboboxStatus>
                 )}
                 <ComboboxList
                   onScroll={({ currentTarget: list }) => {
@@ -248,8 +264,8 @@ export function CourseSidebar({
                           </span>
                         </div>
                       </ComboboxItem>
-                      {q.trim() &&
-                        instructorMatches(c, q).map((s) => (
+                      {text &&
+                        instructorMatches(c, text).map((s) => (
                           <ComboboxItem key={s.id} value={c.id + "/" + s.id}>
                             {s.id} /{" "}
                             {[...new Set(s.meetings.map((m) => instructorLabel(m.faculty)))].join(
@@ -259,6 +275,15 @@ export function CourseSidebar({
                         ))}
                     </div>
                   ))}
+                  {showCatalogSearch && (
+                    <ComboboxItem
+                      value={catalogOption}
+                      className="cursor-pointer justify-center gap-1 pr-3"
+                    >
+                      Search the course catalog
+                      <ArrowRight aria-hidden="true" />
+                    </ComboboxItem>
+                  )}
                 </ComboboxList>
               </ComboboxContent>
             </Combobox>
@@ -318,7 +343,7 @@ export function CourseSidebar({
                   aria-pressed={current === item.id}
                   title={c?.title}
                   style={{ "--course-color": eventFill(color) } as React.CSSProperties}
-                  onClick={() => navigate(current === item.id ? "" : item.id)}
+                  onClick={() => openCourse(current === item.id ? "" : item.id)}
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className="flex min-w-0 items-baseline gap-1.5">

@@ -72,9 +72,13 @@ function SectionRows({ section, showDates }: { section: Section; showDates: bool
 export function MeetingDetails({
   sections,
   showDates,
+  semester,
+  fallback,
 }: {
   sections: Array<Section>;
   showDates: boolean;
+  semester?: React.ReactNode;
+  fallback?: React.ReactNode;
 }) {
   const groups = new Map<string, Array<Section>>();
   for (const section of sections) {
@@ -82,35 +86,39 @@ export function MeetingDetails({
     group.push(section);
     groups.set(section.component, group);
   }
+  const tables = [...groups]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([component, items]) => {
+      const label = componentLabels.get(component);
+      return { component, items, heading: label ? label + "s" : component };
+    });
   return (
-    <div aria-label="All sections" role="group" className="grid gap-5">
-      {[...groups]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([component, items]) => {
-          const label = componentLabels.get(component);
-          const heading = label ? label + "s" : component;
-          return (
-            <section key={component} className="min-w-0">
-              <h3 className="font-semibold">{heading}</h3>
-              <Table aria-label={heading} className="table-fixed max-md:block">
-                <TableHeader className="max-md:sr-only">
-                  <TableRow className="*:h-9 *:text-muted-foreground">
-                    <TableHead className="w-20">Section</TableHead>
-                    <TableHead>Instructor</TableHead>
-                    <TableHead className="w-1/3">Schedule</TableHead>
-                    <TableHead className="w-1/6">Room</TableHead>
-                    <TableHead className="w-32 text-right">Enrolled / seats</TableHead>
-                  </TableRow>
-                </TableHeader>
-                {items
-                  .toSorted((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))
-                  .map((section) => (
-                    <SectionRows key={section.id} section={section} showDates={showDates} />
-                  ))}
-              </Table>
-            </section>
-          );
-        })}
+    <div aria-label="All sections" role="group">
+      <div className="flex items-center justify-between gap-2">
+        {tables.length ? <h3 className="font-semibold">{tables[0].heading}</h3> : fallback}
+        {semester}
+      </div>
+      {tables.map(({ component, heading, items }, index) => (
+        <section key={component} className="min-w-0">
+          {index > 0 && <h3 className="mt-5 font-semibold">{heading}</h3>}
+          <Table aria-label={heading} className="table-fixed max-md:block">
+            <TableHeader className="max-md:sr-only">
+              <TableRow className="*:h-9 *:text-muted-foreground">
+                <TableHead className="w-20">Section</TableHead>
+                <TableHead>Instructor</TableHead>
+                <TableHead className="w-1/3">Schedule</TableHead>
+                <TableHead className="w-1/6">Room</TableHead>
+                <TableHead className="w-32 text-right">Enrolled / seats</TableHead>
+              </TableRow>
+            </TableHeader>
+            {items
+              .toSorted((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))
+              .map((section) => (
+                <SectionRows key={section.id} section={section} showDates={showDates} />
+              ))}
+          </Table>
+        </section>
+      ))}
     </div>
   );
 }

@@ -3,9 +3,10 @@ import type { Meeting } from "./meetings.ts";
 export { days, first, overlap, type Meeting } from "./meetings.ts";
 import { z } from "zod";
 const id = z.string().min(1).max(80);
+export const maxPlanCourses = 50;
 export const snapshot = z.strictObject({
   term: id,
-  courses: z.array(z.strictObject({ id, sections: z.array(id).max(20) })).max(50),
+  courses: z.array(z.strictObject({ id, sections: z.array(id).max(20) })).max(maxPlanCourses),
 });
 export type Plan = z.infer<typeof snapshot>;
 export const errors = z.enum(["invalid", "expired", "missing", "limited", "large", "server"]);

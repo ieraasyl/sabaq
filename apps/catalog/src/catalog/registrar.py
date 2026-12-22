@@ -40,27 +40,28 @@ def timestamp(path, title):
     return datetime.strptime(printed, "%Y-%m-%d %H:%M:%S").replace(tzinfo=ZONE).isoformat()
 
 
+def fetch_report(folder, term_id, name):
+    params = urlencode(dict(method="printDocument", termid=term_id, **REPORTS[name]))
+    url = "https://registrar.nu.edu.kz/registrar_downloads/json?" + params
+    with urlopen(url, timeout=90) as response:
+        data = response.read(16 * 1024 * 1024 + 1)
+        original = response.headers.get_filename() or name
+    magic = b"%PDF-" if name.endswith(".pdf") else bytes.fromhex("d0cf11e0a1b11ae1")
+    if len(data) > 16 * 1024 * 1024 or not data.startswith(magic):
+        raise ValueError(f"Invalid registrar response for {name}")
+    (folder / name).write_bytes(data)
+    return {"original": original, "url": url, "sha256": hashlib.sha256(data).hexdigest()}
+
+
 def download(folder, term_id):
     folder.mkdir(parents=True, exist_ok=True)
     title = folder.name.replace("-", " ").title()
-
-    def fetch(name):
-        params = urlencode(dict(method="printDocument", termid=term_id, **REPORTS[name]))
-        url = "https://registrar.nu.edu.kz/registrar_downloads/json?" + params
-        with urlopen(url, timeout=90) as response:
-            data = response.read(16 * 1024 * 1024 + 1)
-            original = response.headers.get_filename() or name
-        magic = b"%PDF-" if name.endswith(".pdf") else bytes.fromhex("d0cf11e0a1b11ae1")
-        if len(data) > 16 * 1024 * 1024 or not data.startswith(magic):
-            raise ValueError(f"Invalid registrar response for {name}")
-        (folder / name).write_bytes(data)
-        return {"original": original, "url": url, "sha256": hashlib.sha256(data).hexdigest()}
 
     files = {}
     for name in REPORTS:
         if files:
             time.sleep(10)
-        files[name] = fetch(name)
+        files[name] = fetch_report(folder, term_id, name)
     for name, entry in files.items():
         entry["timestamp"] = timestamp(folder / name, title)
     manifest = {"term": folder.name, "files": files}

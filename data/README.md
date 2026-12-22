@@ -8,6 +8,17 @@ The [importer](../apps/catalog/src/catalog/importer.py) verifies the three sourc
 2. Save them as `schedule.xls`, `schedule.pdf` and `requirements.pdf` in `data/TERM`. Use a lowercase slug such as `spring-2027`. Follow the [Spring manifest](spring-2027/manifest.json) for original filenames, SHA-256 hashes and timestamps with UTC offsets. Prefer printed timestamps and use `null` when unknown.
 3. Update the [schedule](../packages/shared/schedule.ts), including breaks and holidays from the registrar academic calendar, [planner default](../apps/web/src/lib/storage.ts), [catalog tests](../apps/catalog/tests) and [CI checks](../.github/workflows/release.yml). Substitute the new slug and registrar ID in the commands below.
 4. Run `vp run verify spring-2027`, then `vp run import spring-2027` and the local checks. The scheduled sync needs a verified baseline in production D1. For an authorized first import, apply [production migrations](../AGENTS.md#deployments), run `vp run import:prod spring-2027` and `vp run catalog:deploy`, then [check both endpoints](#publication-and-recovery).
+5. Update `ACTIVE`, `ACTIVE_ID` and the newest-first list of prior undergraduate terms in [history.py](../apps/catalog/src/catalog/history.py). Run `vp run catalog:history` and review the [course index](prerequisite-history.json) and [semester schedules](history/).
+
+## Course history
+
+The index includes published rules for courses with no sections in the active semester’s checked-in schedule. Students can find these courses in catalog search and follow links to them from registration rules. Planner search and schedule generation only use scheduled courses. Instructor search uses current sections only.
+
+Run `vp run catalog:history` again when updating the checked-in reports. Unscheduled listings stay fixed between builds. If a course gains sections, its live rules take precedence.
+
+The course catalog uses [undergraduate requirements](https://registrar.nu.edu.kz/course-requirements) and [schedule workbooks](https://registrar.nu.edu.kz/course-schedules) separately. A scheduled appearance requires an undergraduate section in the workbook. It does not establish that the class ran. The semester selector in the Sections tab changes sections, credits and enrollment links. For past courses, the Registration rules label shows the term of the latest unambiguous listing. That term can be newer than the last scheduled section. Empty or conflicting listings suppress older rules. The active baseline and live catalog take precedence over historical rules.
+
+Run `vp run catalog:history` when adding a term. It downloads the previous terms' requirements PDFs and schedule workbooks into temporary storage, validates term headings and matches undergraduate sections to requirements before writing the snapshot. To use cached reports, run `vp run catalog:history --reports PATH` with `requirements.pdf` and `schedule.xls` in each `PATH/TERM_ID/`. Keep raw historical reports outside the repository. Only the current catalog syncs automatically. The catalog loads the history index on entry. The planner loads it when a student opens course details. Both load each archived [schedule](history/) on demand. The workbooks use the same section parser as the current catalog. A cross-listed course can have additional sections under one alias, so the generator combines them when titles and credits agree and section IDs are distinct. Historical courses never enter D1, planner search or schedule generation.
 
 ## Verify changes
 

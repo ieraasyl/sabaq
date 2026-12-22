@@ -14,6 +14,7 @@ export default defineConfig({
       ".agents/**",
       ".claude/**",
       "pnpm-lock.yaml",
+      "data/history/*.json",
     ],
     sortTailwindcss: { stylesheet: "apps/web/src/index.css" },
   },
