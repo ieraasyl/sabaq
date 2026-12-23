@@ -115,9 +115,8 @@ def records(rows):
     # Enrollment can change between exports. Only the workbook supplies it.
     for row in rows:
         fields = tuple(
-            float(row[i]) if i in (5, 6, 12) and row[i] else key(row[i])
-            for i in (0, 4, 5, 6, 7, 8, 12, 13, 14)
-        )
+            float(row[i]) if i in (5, 6, 12) and row[i] else key(row[i]) for i in (0, 4, 5, 6, 7, 8, 12)
+        ) + (key(instructor_key(row[13])), key(row[14]))
         for meeting in expand(row):
             yield meeting + fields
 

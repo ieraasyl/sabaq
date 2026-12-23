@@ -71,6 +71,14 @@ def test_instructor_breaks(separator):
         reconcile([xls], [row + ["Surov, Vladimir", "Room"]])
 
 
+def test_reconcile_instructor_order():
+    row = ["SSH", "UG", "SSH111", "1L", "Title", "3", "6", "start", "end", "MWF", "time", "0", "350"]
+    xls = row + ["Neafie, Jessica", "Room"]
+    reconcile([xls], [row + ["Jessica Neafie", "Room"]])
+    with pytest.raises(ValueError, match="Schedule mismatch"):
+        reconcile([xls], [row + ["Jennifer Neafie", "Room"]])
+
+
 def test_reconcile_counts_and_complete_rows():
     row = ["S", "UG", "A", "1L", "Title", "3", "6", "start", "end", "M", "time", "0", "2", "A", "B"]
     changed_enrollment = row[:11] + ["1"] + row[12:]
